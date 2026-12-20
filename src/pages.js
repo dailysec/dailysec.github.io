@@ -5,7 +5,7 @@ import { LEVELS, clip, count, esc, kst, others, summaryLine } from './render.js'
 import { VENDORS, slug } from './vendors.js';
 
 // 클라우드에서는 GitHub Pages에 설정된 주소를 받는다. 주소를 바꿔도 코드를 고칠 필요가 없다.
-export const URL_BASE = `${(process.env.SITE_URL || 'https://seokangsik.github.io/security-briefing').replace(/^http:/, 'https:').replace(/\/+$/, '')}/`;
+export const URL_BASE = `${(process.env.SITE_URL || 'https://dailysec.github.io').replace(/^http:/, 'https:').replace(/\/+$/, '')}/`;
 export const DAY = 86400e3;
 // 색을 구분하기 어려워도 모양과 글자로 알 수 있게 한다.
 const SHAPE = { 긴급: '▲', 주의: '◆', 참고: '●' };
