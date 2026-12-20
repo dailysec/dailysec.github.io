@@ -24,7 +24,7 @@ done
 cp -r _data/briefings/. briefings/
 rm -f briefings/*.html # 예전 저장 형식
 
-node src/index.js
+if ! node scripts/fresh.js; then node src/index.js; fi
 
 oldest="$(date -u -d "-$KEEP_DAYS days" +%F)"
 for f in briefings/*; do

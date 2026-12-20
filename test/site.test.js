@@ -13,6 +13,7 @@ import { gist } from '../src/gist.js';
 import { incidentsPage } from '../src/tools.js';
 import { atHome, cases, company, group, periods } from '../src/report.js';
 import { csv } from '../src/report-page.js';
+import { label, productFiles } from '../src/products.js';
 import { buildSite } from '../src/site.js';
 
 const article = (title, n) => ({ source: 'S&P', region: '국내', weight: 0, title, link: `https://x.test/${n}?a=1&b=2`, summary: '요약 <b>', titleCves: title.match(/CVE-[\d-]+/g) ?? [], cves: title.match(/CVE-[\d-]+/g) ?? [], time: Date.parse('2026-01-01T00:00:00Z') + n * 86400e3 });
@@ -33,7 +34,7 @@ test('웹사이트: 날짜 이동, 이전 보도, 검색 자료, RSS, 게시 파
     await buildSite(from, to);
     const read = (f) => readFileSync(join(to, f), 'utf8');
     assert.deepEqual(readdirSync(to).sort(), ['.nojekyll', '2026-01-01.html', '2026-01-02.html', '2026-01-03.html', '404.html', 'about.html', 'app.js', 'archive.html', 'calendar.html', 'calendar.ics',
-      'domestic.xml', 'eol.json', 'feed.xml', 'feeds', 'icon.svg', 'incidents.html', 'index.html', 'kev.json', 'lib', 'manifest.webmanifest', 'my.html', 'report-2026-01.html', 'report-data', 'report.html', 'respond.html', 'search.json', 'sector.xml', 'style.css', 'tools.js', 'trends.html', 'urgent.xml', 'vendors.js', 'vulns.xml']);
+      'domestic.xml', 'eol.json', 'feed.xml', 'feeds', 'icon.svg', 'incidents.html', 'index.html', 'kev.json', 'lib', 'manifest.webmanifest', 'my.html', 'products.html', 'report-2026-01.html', 'report-data', 'report.html', 'respond.html', 'search.json', 'sector.xml', 'style.css', 'tools.js', 'trends.html', 'urgent.xml', 'vendors.js', 'vulns.xml']);
     assert.match(read('index.html'), /<h1>1월 3일/);
     assert.match(read('index.html'), /이전 보도 <a href="2026-01-01\.html#i-/);
     assert.match(read('2026-01-02.html'), /2026-01-01\.html" rel="prev">.*2026-01-03\.html" rel="next"/);
@@ -157,4 +158,16 @@ test('검색은 띄어쓰기와 우리말·영어 표기가 달라도 찾는다'
   assert.ok(matcher('supply chain')('공급망 공격'));
   assert.ok(!matcher('ms')('problems found'));
   assert.ok(!matcher('개인정보유출')('개인정보 보호'));
+});
+
+test('제품별 페이지: 이슈, 악용 취약점, 지원 종료일을 모으고 알려 줄 것이 없는 제품은 만들지 않는다', () => {
+  const issue = { id: 'x1', title: '포티넷 <장비> 취약점', level: '긴급', category: '취약점·패치', cves: [], exploited: [], reasons: [], articles: [{ title: '포티넷 <장비> 취약점' }] };
+  const ref = { kev: [{ c: 'CVE-2026-1', p: 'Cisco IOS', a: '2026-12-01', d: '2026-12-20', r: 1 }], eol: [{ n: 'fortios', l: 'FortiOS', r: [['7.2', '2027-03-31', '', 0], ['6.0', '2020-01-01', '', 1]] }] };
+  const files = new Map(productFiles([{ date: '2026-12-20', issues: [issue] }], ref));
+  assert.deepEqual([...files.keys()].sort(), ['product-cisco.html', 'product-fortinet.html', 'products.html']);
+  assert.match(files.get('product-fortinet.html'), /2026-12-20\.html#i-x1">포티넷 &#60;장비&#62; 취약점/);
+  assert.match(files.get('product-fortinet.html'), /FortiOS 7\.2<\/th><td>2027-03-31<\/td><td>101일/);
+  assert.ok(!files.get('product-fortinet.html').includes('FortiOS 6.0'));
+  assert.match(files.get('product-cisco.html'), /CVE-2026-1<\/a><\/th><td>Cisco IOS<\/td><td>2026-12-01<\/td><td>악용/);
+  assert.equal(label(['fortinet', '포티넷']), '포티넷(Fortinet)');
 });

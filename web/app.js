@@ -11,7 +11,7 @@ for (const el of $$('.js')) el.hidden = false;
 // 같은 제품의 여러 이름은 vendors.js의 VENDORS에 있다(사이트를 만들 때 생성).
 const ALIASES = typeof VENDORS === 'undefined' ? [] : VENDORS;
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const one = (w) => (/^[\x00-\x7f]+$/.test(w) ? `(?<![a-z0-9])${escapeRe(w)}${w.length > 4 ? '' : '(?![a-z0-9])'}` : escapeRe(w));
+const one = (w) => (w === 'ios' ? '(?<![a-z0-9]|cisco |cisco ios and |cisco ios, )ios(?![a-z0-9]| x[er])' : /^[\x00-\x7f]+$/.test(w) ? `(?<![a-z0-9])${escapeRe(w)}${w.length > 4 ? '' : '(?![a-z0-9])'}` : escapeRe(w));
 // 우리말과 영어 기사에서 다르게 쓰는 말. 어느 쪽으로 찾아도 둘 다 나오게 한다.
 const TERMS = [['랜섬웨어', '랜섬', 'ransomware'], ['피싱', 'phishing'], ['제로데이', 'zero-day', 'zeroday', '0-day'], ['공급망', 'supply chain', 'supply-chain'], ['방화벽', 'firewall'], ['취약점', 'vulnerability', 'vulnerabilities', 'flaw', 'flaws'],
   ['유출', 'breach', 'leak', 'leaks', 'leaked'], ['악성코드', 'malware'], ['백도어', 'backdoor'], ['스파이웨어', 'spyware'], ['봇넷', 'botnet'], ['패치', 'patch'], ['북한', 'north korea'], ['중국', 'china', 'chinese'], ['러시아', 'russia']];

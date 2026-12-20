@@ -221,6 +221,13 @@ if ($('#incq')) {
   $('#inci').addEventListener('change', run);
 }
 
+if ($('#prodq')) {
+  $('#prodq').addEventListener('input', (e) => {
+    const match = matcher(e.target.value);
+    filterRows($$('.prods tbody tr'), (r) => match(r.dataset.text), '여기에는 없습니다. 검색에서 찾아보세요.');
+  });
+}
+
 if ($('#evt')) {
   $('#icsurl').textContent = new URL('calendar.ics', location.href).href;
   const words = watchList().map((w) => exactRe(group(w)));

@@ -16,5 +16,6 @@ export const slug = (name) => name.replace(/[^a-z0-9]+/g, '-');
 
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 // 영문 이름은 낱말 단위로만 찾는다. 예: 'sap'이 'disappear'에 걸리지 않게 한다.
-const one = (w) => (/^[\x00-\x7f]+$/.test(w) ? `(?<![a-z0-9])${escapeRe(w)}${w.length > 4 ? '' : '(?![a-z0-9])'}` : escapeRe(w));
+// 시스코 장비의 운영체제 이름도 IOS라 애플의 iOS와 구분한다.
+const one = (w) => (w === 'ios' ? '(?<![a-z0-9]|cisco |cisco ios and |cisco ios, )ios(?![a-z0-9]| x[er])' : /^[\x00-\x7f]+$/.test(w) ? `(?<![a-z0-9])${escapeRe(w)}${w.length > 4 ? '' : '(?![a-z0-9])'}` : escapeRe(w));
 export const vendorRe = (names) => new RegExp(names.map(one).join('|'), 'i');
