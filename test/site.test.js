@@ -36,7 +36,7 @@ test('웹사이트: 날짜 이동, 이전 보도, 검색 자료, RSS, 게시 파
     await buildSite(from, to);
     const read = (f) => readFileSync(join(to, f), 'utf8');
     assert.deepEqual(readdirSync(to).sort(), ['.nojekyll', '2026-01-01.html', '2026-01-02.html', '2026-01-03.html', '404.html', 'about.html', 'app.js', 'archive.html', 'calendar.html', 'calendar.ics',
-      'domestic.xml', 'eol.json', 'feed.xml', 'feeds', 'icon.svg', 'incidents.html', 'index.html', 'kev.json', 'lib', 'manifest.webmanifest', 'my.html', 'products.html', 'report-2026-01.html', 'report-data', 'report.html', 'respond.html', 'search.json', 'sector.xml', 'style.css', 'tools.js', 'trends.html', 'urgent.xml', 'vendors.js', 'vulns.xml']);
+      'domestic.xml', 'eol.json', 'feed.xml', 'feeds', 'glossary.html', 'icon.svg', 'incidents.html', 'index.html', 'kev.json', 'lib', 'manifest.webmanifest', 'my.html', 'products.html', 'report-2026-01.html', 'report-data', 'report.html', 'respond.html', 'search.json', 'sector.xml', 'style.css', 'tools.js', 'trends.html', 'urgent.xml', 'vendors.js', 'vulns.xml']);
     assert.match(read('index.html'), /<h1>1월 3일/);
     assert.match(read('index.html'), /이전 보도 <a href="2026-01-01\.html#i-/);
     assert.match(read('2026-01-02.html'), /2026-01-01\.html" rel="prev">.*2026-01-03\.html" rel="next"/);

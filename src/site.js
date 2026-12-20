@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { OTHER, createMatcher } from './analyze.js';
 import { action, facts } from './facts.js';
+import { glossaryPage } from './glossary.js';
 import { gist } from './gist.js';
 import { clip, count, esc } from './render.js';
 import { schedule, toIcs } from './reference.js';
@@ -55,6 +56,7 @@ export async function buildSite(from, to, ref = {}) {
   for (const [name, body] of reportFiles(days, earlier, ref, events)) out.set(name, body);
   for (const [name, body] of productFiles(days, ref)) out.set(name, body);
   out.set('about.html', aboutPage(days[0]));
+  out.set('glossary.html', glossaryPage(days));
   out.set('my.html', myPage(ref));
   for (const [name, body] of caseFiles(all)) out.set(name, body);
   out.set('incidents.html', incidentsPage(all, spread(incidents(days, earlier), days)));

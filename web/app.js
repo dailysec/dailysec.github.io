@@ -14,7 +14,7 @@ const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const one = (w) => (w === 'ios' ? '(?<![a-z0-9]|cisco |cisco ios and |cisco ios, )ios(?![a-z0-9]| x[er])' : /^[\x00-\x7f]+$/.test(w) ? `(?<![a-z0-9])${escapeRe(w)}${w.length > 4 ? '' : '(?![a-z0-9])'}` : escapeRe(w));
 // 우리말과 영어 기사에서 다르게 쓰는 말. 어느 쪽으로 찾아도 둘 다 나오게 한다.
 const TERMS = [['랜섬웨어', '랜섬', 'ransomware'], ['피싱', 'phishing'], ['제로데이', 'zero-day', 'zeroday', '0-day'], ['공급망', 'supply chain', 'supply-chain'], ['방화벽', 'firewall'], ['취약점', 'vulnerability', 'vulnerabilities', 'flaw', 'flaws'],
-  ['유출', 'breach', 'leak', 'leaks', 'leaked'], ['악성코드', 'malware'], ['백도어', 'backdoor'], ['스파이웨어', 'spyware'], ['봇넷', 'botnet'], ['패치', 'patch'], ['북한', 'north korea'], ['중국', 'china', 'chinese'], ['러시아', 'russia']];
+  ['유출', 'breach', 'leak', 'leaks', 'leaked'], ['악성코드', 'malware'], ['인포스틸러', 'infostealer', 'infostealers', 'info-stealer', '정보탈취형', '정보 탈취형'], ['웹셸', '웹쉘', '웹 셸', '웹 쉘', 'webshell', 'web shell'], ['제로트러스트', 'zero trust', 'zero-trust'], ['디도스', 'ddos'], ['백도어', 'backdoor'], ['스파이웨어', 'spyware'], ['봇넷', 'botnet'], ['패치', 'patch'], ['북한', 'north korea'], ['중국', 'china', 'chinese'], ['러시아', 'russia']];
 // 네 글자가 넘는 우리말은 띄어쓰기가 달라도 찾는다. 예: 개인정보유출, 개인정보 유출
 const loose = (w) => (/^[가-힣]{4,}$/.test(w) ? [...w].join('\\s?') : one(w));
 const wordRe = (w) => new RegExp((ALIASES.find((g) => g.includes(w)) ?? TERMS.find((g) => g.includes(w)) ?? [w]).map(loose).join('|'));

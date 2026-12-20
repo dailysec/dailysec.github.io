@@ -221,6 +221,14 @@ if ($('#incq')) {
   $('#inci').addEventListener('change', run);
 }
 
+if ($('#termq')) {
+  $('#termq').addEventListener('input', (e) => {
+    const match = matcher(e.target.value);
+    filterRows($$('.terms dl>div'), (r) => match(r.dataset.text), '여기에는 없는 용어입니다.');
+    for (const s of $$('.terms')) s.hidden = !s.querySelector('dl>div:not([hidden])');
+  });
+}
+
 if ($('#prodq')) {
   $('#prodq').addEventListener('input', (e) => {
     const match = matcher(e.target.value);
