@@ -1,3 +1,4 @@
+import { plan } from '../scripts/when.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -261,4 +262,13 @@ test('국내 유출이 확인되면 주의까지만 올리고, 나라가 달라�
 test('소개문 앞의 기고자 안내와 매체 이름은 떼어 낸다', () => {
   assert.equal(excerpt("[This is a Guest Diary by Mishal Thomas, an ISC intern as part of the SANS.edu BACS program] Scanners look for servers."), 'Scanners look for servers.');
   assert.equal(excerpt('[라스베이거스(미국)=한정호 기자] 보안 서비스를 고도화한다.'), '보안 서비스를 고도화한다.');
+});
+
+test('다음 갱신은 한국 시간 아침 8시', () => {
+  const at = (s) => Date.parse(s + '+09:00'), p = (now, last, step = 60) => plan(at(now), at(last), step);
+  assert.deepEqual(p('2026-12-20T20:30', '2026-12-20T20:15'), { mode: 'wait', seconds: 0 });
+  assert.deepEqual(p('2026-12-21T07:30', '2026-12-20T20:15'), { mode: 'go', seconds: 1800 });
+  assert.equal(p('2026-12-21T08:03', '2026-12-21T08:01').mode, 'wait');
+  // 8시 갱신이 빠졌거나 실패했으면 다음 날까지 기다리지 않는다.
+  assert.equal(p('2026-12-21T08:03', '2026-12-20T20:15').mode, 'retry');
 });

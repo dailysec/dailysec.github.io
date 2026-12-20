@@ -1,32 +1,61 @@
 name: 다음 갱신 예약
 
-# GitHub의 예약 실행이 돌지 않아도 갱신이 이어지게 한다.
-# '보안 브리핑'이 끝나면 이 파일이 시작되고, refresh-wait 환경의 대기 시간(저장소 설정, 180분)이 지나면 '보안 브리핑'을 다시 시작한다.
-# 기다리는 동안에는 실행 장비를 쓰지 않는다. 멈추려면 Actions 화면에서 이 워크플로를 끈다(Disable workflow).
+# 매일 한국 시간 아침 8시에 '보안 브리핑'을 시작한다. GitHub의 예약 실행(cron)이 이 저장소에서 돌지 않아 만든 방식이다.
+# refresh-wait 환경의 대기 시간(저장소 설정, 60분)만큼 기다리고 다시 계산하기를 되풀이하다가, 남은 시간이 그보다 짧으면 8시까지 쉬고 시작한다.
+# 멈추려면 Actions 화면에서 이 워크플로를 끈다(Disable workflow).
 on:
   workflow_dispatch:
 
 permissions: {}
 
-# 그사이 다른 갱신이 있었으면 앞서 걸어 둔 대기를 취소하고 새로 기다린다.
+# 그사이 다른 갱신이 있었으면 앞서 걸어 둔 대기를 취소하고 새로 계산한다.
 concurrency:
   group: next-refresh
   cancel-in-progress: true
 
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+
 jobs:
-  refresh:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read # 대기 설정 확인
+      contents: read # 마지막 갱신 시각 확인
+    outputs:
+      mode: ${{ steps.when.outputs.mode }}
+      seconds: ${{ steps.when.outputs.seconds }}
+    steps:
+      - uses: actions/checkout@v7
+      # 대기 설정이 지워지면 쉬지 않고 되풀이하게 되므로 when.js가 오류를 내고 멈춘다.
+      - id: when
+        run: |
+          step="$(gh api "repos/$GH_REPO/environments/refresh-wait" --jq '[.protection_rules[] | select(.type == "wait_timer") | .wait_timer] | max // 0')"
+          last="$(gh api -H 'Accept: application/vnd.github.raw+json' "repos/$GH_REPO/contents/state.json?ref=data" | jq '[.runs[]] | max // 0')"
+          node scripts/when.js "$step" "$last" | tee -a "$GITHUB_OUTPUT"
+
+  # 8시까지 남은 시간이 한 번 기다리는 시간보다 짧을 때
+  go:
+    needs: plan
+    if: needs.plan.outputs.mode == 'go'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    permissions:
+      actions: write
+    steps:
+      - run: sleep "${{ needs.plan.outputs.seconds }}"
+      - run: gh workflow run daily.yml --ref main
+
+  # 기다리는 동안에는 실행 장비를 쓰지 않는다.
+  wait:
+    needs: plan
+    if: needs.plan.outputs.mode == 'wait' || needs.plan.outputs.mode == 'retry'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     environment: refresh-wait
     permissions:
       actions: write
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
     steps:
-      # 대기 설정이 지워지면 쉬지 않고 되풀이하게 되므로 여기서 멈춘다.
-      - run: |
-          wait="$(gh api "repos/$GH_REPO/environments/refresh-wait" --jq '[.protection_rules[] | select(.type == "wait_timer") | .wait_timer] | max // 0')"
-          echo "대기 시간: ${wait}분"
-          if [ "$wait" -lt 3 ]; then echo "::error::refresh-wait 환경에 대기 시간이 없어 멈춥니다."; exit 1; fi
-      - run: gh workflow run daily.yml --ref main
+      - run: gh workflow run ${{ needs.plan.outputs.mode == 'retry' && 'daily.yml' || 'next.yml' }} --ref main
