@@ -6,7 +6,7 @@ const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 const daysTo = (d) => Math.round((Date.parse(d) - Date.parse(today)) / 86400e3);
 const watchList = () => [...new Set(store.get('watch').toLowerCase().split(/[,\n]/).map((w) => w.trim()).filter(Boolean))];
 // 취약점 목록은 영문이라 낱말이 정확히 맞을 때만 센다. 예: office가 OfficeScan에 걸리지 않게 한다.
-const exactRe = (words) => new RegExp(words.map((w) => `(?<![a-z0-9])${escapeRe(w)}(?![a-z0-9])`).join('|'));
+const exactRe = (words) => new RegExp(words.map((w) => (w === 'ios' ? one(w) : `(?<![a-z0-9])${escapeRe(w)}(?![a-z0-9])`)).join('|'));
 const group = (w) => ALIASES.find((g) => g.includes(w)) ?? [w];
 const download = (name, type, text) => {
   const a = make('a', undefined, { href: URL.createObjectURL(new Blob([text], { type })), download: name });
@@ -219,6 +219,19 @@ if ($('#incq')) {
   $('#incs').addEventListener('change', run);
   $('#inch').addEventListener('change', run);
   $('#inci').addEventListener('change', run);
+}
+
+// 제품 화면의 "내 점검에 추가". 같은 제품의 다른 이름이 이미 있으면 등록된 것으로 본다.
+if ($('#keep')) {
+  const b = $('#keep'), word = b.dataset.word, has = () => watchList().some((w) => group(word).includes(w));
+  const show = () => { b.textContent = has() ? '내 점검에서 빼기' : '내 점검에 추가'; };
+  b.addEventListener('click', () => {
+    const on = has();
+    store.set('watch', (on ? watchList().filter((w) => !group(word).includes(w)) : [...watchList(), word]).join(', '));
+    show();
+    $('#status').textContent = on ? '내 점검에서 뺐습니다.' : has() ? '추가했습니다. 브리핑에서 관련 이슈를 표시하고, 내 점검에서 악용 취약점과 지원 종료를 함께 보여 줍니다.' : '이 브라우저가 저장을 막았습니다.';
+  });
+  show();
 }
 
 if ($('#termq')) {

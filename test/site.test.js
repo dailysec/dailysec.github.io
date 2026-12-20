@@ -155,13 +155,15 @@ test('업종은 피해를 본 곳을 기준으로 나누고, 모르면 미분류
 test('검색은 띄어쓰기와 우리말·영어 표기가 달라도 찾는다', () => {
   const code = readFileSync(new URL('../web/app.js', import.meta.url), 'utf8');
   const part = code.slice(code.indexOf('const escapeRe'), code.indexOf('\n', code.indexOf('const matcher')));
-  const matcher = new Function('ALIASES', `${part}; return matcher;`)([['microsoft', '마이크로소프트', 'ms']]);
+  const matcher = new Function('ALIASES', `${part}; return matcher;`)([['microsoft', '마이크로소프트', 'ms', '엠에스'], ['apple', '애플'], ['samsung', '삼성']]);
   assert.ok(matcher('개인정보유출')('롯데온 개인정보 유출'));
   assert.ok(matcher('랜섬웨어')('new ransomware attack'));
   assert.ok(matcher('phishing')('피싱 메일 주의'));
   assert.ok(matcher('MS 취약점')('microsoft fixes critical flaws'));
   assert.ok(matcher('supply chain')('공급망 공격'));
   assert.ok(!matcher('ms')('problems found'));
+  assert.ok(!matcher('ms')('효성에프엠에스 해킹') && !matcher('apple')('erp 애플리케이션 서버') && matcher('apple')('애플, 보안 업데이트'));
+  assert.ok(matcher('삼성')('삼성증권 고객정보 유출') && matcher('유출')('고객정보유출 확인'));
   assert.ok(!matcher('개인정보유출')('개인정보 보호'));
 });
 
@@ -176,7 +178,7 @@ test('제품별 페이지: 이슈, 악용 취약점, 지원 종료일을 모으�
   assert.match(files.get('product-cisco.html'), /CVE-2026-1<\/a><\/th><td>Cisco IOS<\/td><td>2026-12-01<\/td><td>악용/);
   assert.equal(label(['fortinet', '포티넷']), '포티넷(Fortinet)');
   const of = (title) => productsOf({ articles: [{ title }], cves: [] }).map((n) => n[0]);
-  assert.deepEqual([of('Cisco IOS and IOS XE 취약점'), of('iOS 27 업데이트'), of('가나다 해킹')], [['cisco'], ['apple'], []]);
+  assert.deepEqual([of('Cisco IOS and IOS XE 취약점'), of('iOS 27 업데이트'), of('가나다 해킹'), of('ERP 애플리케이션 서버, 쿠도커뮤니케이션·효성에프엠에스·삼성증권 해킹'), of('한국엠에스 윈도우, 삼성 갤럭시')], [['cisco'], ['apple'], [], [], ['microsoft', 'windows', 'samsung']]);
 });
 
 test('사고 경과: 오래된 보도부터 늘어놓고 규모가 다르면 알리며, 보도가 하나뿐이면 만들지 않는다', () => {

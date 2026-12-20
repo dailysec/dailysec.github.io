@@ -16,8 +16,11 @@ export const slug = (name) => name.replace(/[^a-z0-9]+/g, '-');
 
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 // 영문 이름은 낱말 단위로만 찾는다. 예: 'sap'이 'disappear'에 걸리지 않게 한다.
+// 짧은 우리말 이름은 다른 낱말의 일부일 때가 많다. 예: 애플리케이션, 쿠도커뮤니케이션, 효성에프엠에스. 삼성증권 같은 계열사는 제품이 아니다.
+const NOT_AFTER = { 애플: '(?!리케이션|릿)', 자바: '(?!스크립트)', 삼성: '(?!증권|화재|생명|카드|물산|중공업|서울|병원|의료원|바이오|자산|웰스토리|sds|에스디에스)' };
+const korean = (w) => (w.length > 3 ? escapeRe(w) : `(?:(?<![가-힣])|(?<=한국))${escapeRe(w)}${NOT_AFTER[w] ?? ''}`);
 // 시스코 장비의 운영체제 이름도 IOS라 애플의 iOS와 구분한다.
-const one = (w) => (w === 'ios' ? '(?<![a-z0-9]|cisco |cisco ios and |cisco ios, )ios(?![a-z0-9]| x[er])' : /^[\x00-\x7f]+$/.test(w) ? `(?<![a-z0-9])${escapeRe(w)}${w.length > 4 ? '' : '(?![a-z0-9])'}` : escapeRe(w));
+const one = (w) => (w === 'ios' ? '(?<![a-z0-9]|cisco |cisco ios and |cisco ios, )ios(?![a-z0-9]| x[er])' : /^[\x00-\x7f]+$/.test(w) ? `(?<![a-z0-9])${escapeRe(w)}${w.length > 4 ? '' : '(?![a-z0-9])'}` : korean(w));
 export const vendorRe = (names) => new RegExp(names.map(one).join('|'), 'i');
 
 const ODD = /^(?:에스에이피|넷위버|빔 백업|ms 오피스|노드js|몽고db)$/;

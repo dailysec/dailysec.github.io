@@ -29,8 +29,9 @@ function productPage(p, today) {
   };
   const kev = (k) => `<tr><th scope="row">${ext(`https://nvd.nist.gov/vuln/detail/${encodeURIComponent(k.c)}`, esc(k.c))}</th><td>${esc(k.p)}</td><td>${esc(k.a)}</td><td>${k.r ? '악용' : '-'}</td></tr>`;
   const eol = (e) => `<tr><th scope="row">${esc(e.name)}</th><td>${esc(e.end)}</td><td>${e.left < 0 ? '종료됨' : e.left === 0 ? '오늘' : `${e.left}일`}</td></tr>`;
-  return page({ title: `${name} | 보안 브리핑`, body: `<p class="crumb"><a href="products.html">제품별</a></p><h1>${esc(name)}</h1>
+  return page({ title: `${name} | 보안 브리핑`, tools: true, body: `<p class="crumb"><a href="products.html">제품별</a></p><h1>${esc(name)}</h1>
 <p>보관 중인 브리핑의 이슈 ${p.issues.length}건(긴급 ${p.urgent}건), 최근 1년 동안 실제 악용이 확인된 취약점 ${year}건입니다. <a href="${feed}">이 제품만 RSS로 받기</a></p>
+<p class="row js" hidden><button type="button" id="keep" data-word="${esc(p.names[0])}">내 점검에 추가</button> <a href="my.html">내 점검 열기</a> <span id="status" role="status"></span></p>
 <h2>보도된 이슈</h2>${p.issues.length ? `<ul class="plist">${p.issues.slice(0, 60).map(issue).join('')}</ul>${p.issues.length > 60 ? '<p class="fine">최근 60건만 표시합니다.</p>' : ''}` : '<p>보관 중인 브리핑에는 없습니다.</p>'}
 <h2>실제 악용이 확인된 취약점 <small>CISA 목록 ${p.kev.length}건</small></h2>${p.kev.length ? `<table><thead><tr><th scope="col">CVE</th><th scope="col">대상</th><th scope="col">등록일</th><th scope="col">랜섬웨어</th></tr></thead><tbody>${p.kev.slice(0, 20).map(kev).join('')}</tbody></table>${p.kev.length > 20 ? '<p class="fine">최근 등록된 20건만 표시합니다. 나머지는 <a href="archive.html">검색</a>에서 찾으세요.</p>' : ''}` : '<p>등록된 취약점이 없습니다.</p>'}
 ${p.eol.length ? `<h2>지원 종료 <small>최근 6개월과 앞으로 1년</small></h2><table><thead><tr><th scope="col">버전</th><th scope="col">종료일</th><th scope="col">남은 기간</th></tr></thead><tbody>${p.eol.slice(0, 30).map(eol).join('')}</tbody></table>` : ''}
