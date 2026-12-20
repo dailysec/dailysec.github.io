@@ -24,6 +24,9 @@ done
 cp -r _data/briefings/. briefings/
 rm -f briefings/*.html # 예전 저장 형식
 
+# 그사이 scripts/gather.sh가 미리 모아 둔 기사
+if git fetch -q --depth 1 origin pool; then git show FETCH_HEAD:pool.json > data/pool.json; fi
+
 if ! node scripts/fresh.js; then node src/index.js; fi
 
 oldest="$(date -u -d "-$KEEP_DAYS days" +%F)"

@@ -1,3 +1,4 @@
+import { addPooled, mergePool } from '../src/pool.js';
 import { plan } from '../scripts/when.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -271,4 +272,15 @@ test('다음 갱신은 한국 시간 아침 8시', () => {
   assert.equal(p('2026-12-21T08:03', '2026-12-21T08:01').mode, 'wait');
   // 8시 갱신이 빠졌거나 실패했으면 다음 날까지 기다리지 않는다.
   assert.equal(p('2026-12-21T08:03', '2026-12-20T20:15').mode, 'retry');
+});
+
+test('미리 모아 둔 기사: 피드에서 사라진 것만 보태고, 이미 실은 기사와 오래된 기사는 뺀다', () => {
+  const now = 1e12, a = (n, over) => ({ source: '가', link: 'https://x.test/' + n, title: '해킹 ' + n, summary: '', time: now - 3600e3, ...over });
+  const pool = mergePool([a(1), a(2, { title: '옛 제목' }), a(3, { time: now - 4 * 864e5 })], [a(2), a(4), a(5, { source: '없어진 곳' })], now);
+  assert.deepEqual(pool.map((i) => i.title), ['해킹 1', '해킹 2', '해킹 4', '해킹 5']);
+  const [r] = addPooled([{ source: { name: '가' }, items: [a(2)] }], pool, { 'https://x.test/4': '2026-12-19' });
+  assert.deepEqual([r.items.map((i) => i.title), r.pooled], [['해킹 2', '해킹 1'], 1]);
+  // 피드가 실패한 날에도 모아 둔 기사는 쓰고, 실패 표시는 남긴다.
+  const [f] = addPooled([{ source: { name: '가' }, items: [], error: 'HTTP 500' }], pool);
+  assert.deepEqual([f.items.length, f.error], [3, 'HTTP 500']);
 });

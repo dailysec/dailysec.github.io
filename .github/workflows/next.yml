@@ -36,6 +36,23 @@ jobs:
           last="$(gh api -H 'Accept: application/vnd.github.raw+json' "repos/$GH_REPO/contents/state.json?ref=data" | jq '[.runs[]] | max // 0')"
           node scripts/when.js "$step" "$last" | tee -a "$GITHUB_OUTPUT"
 
+  # 피드에서 사라지기 전에 기사만 미리 모은다(세 시간에 한 번, 사이트는 그대로). 실패해도 다음 갱신은 이어진다.
+  gather:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    permissions:
+      contents: write # pool 브랜치
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: bash scripts/gather.sh
+
   # 8시까지 남은 시간이 한 번 기다리는 시간보다 짧을 때
   go:
     needs: plan

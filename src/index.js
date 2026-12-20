@@ -1,6 +1,7 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { collect } from './collect.js';
+import { addPooled, loadPool } from './pool.js';
 import { LEVEL_ORDER, analyze, createMatcher, relate, selectNew } from './analyze.js';
 import { fetchCveInfo } from './enrich.js';
 import { excerpt } from './facts.js';
@@ -33,8 +34,8 @@ const previous = Object.entries(state.runs).filter(([d]) => d < today).map(([, t
 const since = hours ? now - hours * 3600e3
   : Math.max(now - 7 * DAY, Math.min(now - DAY, previous.length ? Math.max(...previous) : now - DAY, before?.since ?? Infinity));
 
-const results = await collect(sources);
-for (const r of results) console.log(`${r.error ? '실패' : '성공'}  ${r.source.name}: ${r.error ?? `${r.items.length}건`}`);
+const results = addPooled(await collect(sources), (await loadPool()).items, state.seen);
+for (const r of results) console.log(`${r.error ? '실패' : '성공'}  ${r.source.name}: ${r.error ?? `${r.items.length}건`}${r.pooled ? ` (미리 모아 둔 ${r.pooled}건 포함)` : ''}`);
 const failures = results.filter((r) => r.error).map((r) => ({ name: r.source.name, error: r.error }));
 if (failures.length === sources.length) { console.error('모든 소스 수집에 실패해 브리핑을 만들지 않았습니다.'); process.exit(1); }
 
