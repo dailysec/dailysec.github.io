@@ -317,6 +317,7 @@ if ($('#search')) {
       a.href = `${r.d}.html#i-${r.i}`;
       a.textContent = r.t;
       p.textContent = [r.d, r.l, r.c, r.g, r.o.join(', ')].filter(Boolean).join(' · ');
+      if (/^case-\w+\.html$/.test(r.k)) { const k = document.createElement('a'); k.href = r.k; k.textContent = '보도 경과'; p.append(' · ', k); }
       li.append(a, p);
       return li;
     }));

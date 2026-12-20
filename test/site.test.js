@@ -13,6 +13,7 @@ import { gist } from '../src/gist.js';
 import { incidentsPage } from '../src/tools.js';
 import { atHome, cases, company, group, periods } from '../src/report.js';
 import { csv } from '../src/report-page.js';
+import { checkLinks } from '../scripts/check-links.js';
 import { activity } from '../src/actors.js';
 import { caseFiles, timeline } from '../src/case-pages.js';
 import { productFiles } from '../src/products.js';
@@ -35,6 +36,7 @@ test('웹사이트: 날짜 이동, 이전 보도, 검색 자료, RSS, 게시 파
     writeFileSync(join(from, 'secret.txt'), 'x');
     writeFileSync(join(from, '2026-01-01.md'), 'x');
     await buildSite(from, to);
+    assert.deepEqual(checkLinks(to).bad, []);
     const read = (f) => readFileSync(join(to, f), 'utf8');
     assert.deepEqual(readdirSync(to).sort(), ['.nojekyll', '2026-01-01.html', '2026-01-02.html', '2026-01-03.html', '404.html', 'about.html', 'actors.html', 'app.js', 'archive.html', 'calendar.html', 'calendar.ics',
       'domestic.xml', 'eol.json', 'feed.xml', 'feeds', 'glossary.html', 'icon.svg', 'incidents.html', 'index.html', 'kev.json', 'lib', 'manifest.webmanifest', 'my.html', 'products.html', 'report-2026-01.html', 'report-data', 'report.html', 'respond.html', 'search.json', 'sector.xml', 'style.css', 'tools.js', 'trends.html', 'urgent.xml', 'vendors.js', 'vulns.xml']);
@@ -193,4 +195,12 @@ test('공격 조직: 이름이 나온 기사만 모으고 비슷한 낱말은 �
   const day = (...titles) => [{ date: '2026-12-20', issues: titles.map((title, n) => ({ id: 'i' + n, title, summary: '', category: '침해사고·유출', articles: [{ title }] })) }];
   assert.deepEqual(activity(day('Akira ransomware gang', '랜섬웨어 조직 아키라 단속')).map((a) => [a.name, a.list.length]), [['아키라(Akira)', 2]]);
   assert.deepEqual(activity(day('Google Play Store 악성 앱', '의료기관 병원 건라벨 오류', 'Eclopse tool')), []);
+});
+
+test('링크 검사: 없는 파일, 없는 위치, 겹친 id를 찾는다', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'links-'));
+  writeFileSync(join(dir, 'a.html'), '<p id="x"></p><p id="x"></p><a href="b.html#y">1</a><a href="c.html">2</a><a href="#x">3</a><a href="https://x.test/">4</a><a href="report.pdf">5</a>');
+  writeFileSync(join(dir, 'b.html'), '<p id="z"></p>');
+  const { links, bad } = checkLinks(dir);
+  assert.deepEqual([links, bad.length], [4, 3]);
 });
