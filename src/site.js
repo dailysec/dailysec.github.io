@@ -2,9 +2,13 @@
 import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { createMatcher } from './analyze.js';
+import { OTHER, createMatcher } from './analyze.js';
+import { action, facts } from './facts.js';
 import { clip, count, esc } from './render.js';
+import { VENDORS, slug, vendorRe } from './vendors.js';
 import { DAY, URL_BASE, aboutPage, archivePage, dayPage, dayTime, page, shortDate, trendsPage } from './pages.js';
+
+const SECTOR = /은행|금융|금감원|카드사|보험|증권|농협|저축|거래소|공사|공단|정부|행안부|시청|도청|교육청|법무부|국무부|국세청|지자체|\bbanks?\b|financial|\bgovernment\b|ministry|federal|\bagency\b/i;
 
 const rss = (title, file, items) => `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel><title>${esc(title)}</title><link>${esc(URL_BASE)}</link><description>국내외 보안 이슈 브리핑</description><language>ko</language>
@@ -46,11 +50,27 @@ export async function buildSite(from, to) {
     link: `${URL_BASE}${b.date}.html`, guid: `briefing-${b.date}`, time: b.generatedAt, html: list(b.issues.filter((i) => i.level !== '참고').slice(0, 15)) }))));
   out.set('urgent.xml', rss('보안 브리핑: 긴급', 'urgent.xml', days.slice(0, 14).flatMap((b) => b.issues.filter((i) => i.level === '긴급').map((i) => ({ title: i.title,
     link: `${URL_BASE}${b.date}.html#i-${i.id}`, guid: `issue-${i.id}`, time: Math.min(b.generatedAt, i.articles[0].time),
-    html: `<p>${esc(clip(i.summary))}</p><p>근거: ${esc(i.reasons.join(', '))}</p>` })))));
+    html: `<p>${esc(clip(i.summary))}</p><p>${esc(action(i, i.facts ?? facts(i))?.text ?? '')}</p><p>근거: ${esc(i.reasons.join(', '))}</p>` })))));
+  // 골라 받는 피드. 정적 사이트라 사용자별 주소 대신 주제별·제품별로 미리 만든다.
+  const recent = days.slice(0, 30).flatMap((b) => b.issues.filter((i) => i.category !== OTHER).map((i) => ({ b, i })));
+  const topic = (title, file, keep) => out.set(file, rss(title, file, recent.filter(({ i }) => keep(i)).slice(0, 50).map(({ b, i }) => {
+    const todo = action(i, i.facts ?? facts(i));
+    return { title: `[${i.level}] ${i.title}`, link: `${URL_BASE}${b.date}.html#i-${i.id}`, guid: `issue-${i.id}`, time: Math.min(b.generatedAt, i.articles[0].time),
+      html: `<p>${esc(clip(i.summary))}</p>${todo ? `<p>${esc(todo.text)}</p>` : ''}` };
+  })));
+  const major = (i) => i.level !== '참고', titles = (i) => i.articles.map((a) => a.title).join(' ');
+  topic('보안 브리핑: 국내 긴급·주의', 'domestic.xml', (i) => major(i) && i.articles.some((a) => a.region === '국내'));
+  topic('보안 브리핑: 금융·공공', 'sector.xml', (i) => SECTOR.test(titles(i)));
+  topic('보안 브리핑: 취약점 긴급·주의', 'vulns.xml', (i) => major(i) && i.category === '취약점·패치');
+  for (const names of VENDORS) {
+    const re = vendorRe(names);
+    topic(`보안 브리핑: ${names[0]}`, `feeds/${slug(names[0])}.xml`, (i) => re.test([titles(i), ...i.cves.map((c) => i.info?.[c]?.product ?? '')].join(' ')));
+  }
+  out.set('vendors.js', `'use strict';\nconst VENDORS = ${JSON.stringify(VENDORS)};\n`);
   out.set('.nojekyll', '');
 
   await rm(to, { recursive: true, force: true });
-  await mkdir(to, { recursive: true });
+  await mkdir(join(to, 'feeds'), { recursive: true });
   await cp(fileURLToPath(new URL('../web', import.meta.url)), to, { recursive: true });
   await Promise.all([...out].map(([name, body]) => writeFile(join(to, name), body)));
   return days.map((b) => b.date);

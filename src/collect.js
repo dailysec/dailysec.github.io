@@ -43,7 +43,7 @@ export function parseRss(xml, source) {
     return {
       source: source.name, region: source.region, weight: source.weight, title,
       link: decode(String(it.link ?? '')).trim(),
-      summary: body, titleCves: findCves(title), cves: findCves(`${title} ${body} ${full}`),
+      summary: body, kind: source.kind, titleCves: findCves(title), cves: findCves(`${title} ${body} ${full}`),
       ...parseDate(it.pubDate ?? it['dc:date']),
     };
   }).filter((i) => i.title && /^https?:\/\//.test(i.link) && !(source.skip && new RegExp(source.skip, 'i').test(i.title)));
@@ -53,11 +53,12 @@ export function parseKev(text, source) {
   const list = JSON.parse(text).vulnerabilities;
   if (!Array.isArray(list)) throw new Error('KEV 형식이 아님');
   return list.map((v) => ({
-    source: source.name, region: source.region, weight: source.weight,
+    source: source.name, region: source.region, weight: source.weight, kind: source.kind,
     title: `${v.vulnerabilityName} (${v.cveID})`,
     link: `https://nvd.nist.gov/vuln/detail/${v.cveID}`,
     summary: v.shortDescription ?? '', titleCves: [v.cveID], cves: [v.cveID], kev: true,
     product: `${v.vendorProject} ${v.product}`.replace(/^(\S+) \1\b/, '$1'), added: v.dateAdded, due: v.dueDate,
+    advisory: v.notes?.match(/https?:\/\/[^\s;]+/)?.[0],
     ransomware: v.knownRansomwareCampaignUse === 'Known', ...parseDate(v.dateAdded),
   }));
 }
@@ -84,9 +85,11 @@ export async function collect(sources) {
   return Promise.all(sources.map(async (source) => {
     try {
       const text = await download(source.url);
-      const items = source.type === 'kev' ? parseKev(text, source) : parseRss(text, source);
-      if (!items.length) throw new Error('기사가 0건 (피드 구조 변경 가능성)');
-      return { source, items };
+      const all = source.type === 'kev' ? parseKev(text, source) : parseRss(text, source);
+      if (!all.length) throw new Error('기사가 0건 (피드 구조 변경 가능성)');
+      // 종합지는 보안 기사만 고른다. 고른 기사가 없는 것은 정상이다.
+      const items = source.only ? all.filter((i) => new RegExp(source.only, 'i').test(i.title)) : all;
+      return { source, items, latest: Math.max(0, ...all.map((i) => i.time ?? 0)) || null };
     } catch (e) {
       return { source, items: [], error: e.message };
     }

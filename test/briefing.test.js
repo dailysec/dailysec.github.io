@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseKev, parseRss, parseDate, toText } from '../src/collect.js';
-import { OTHER, analyze, createMatcher, selectNew } from '../src/analyze.js';
+import { OTHER, analyze, createMatcher, relate, selectNew } from '../src/analyze.js';
 import { parseCve } from '../src/enrich.js';
+import { action, conditions, excerpt, koreanNumber, readable } from '../src/facts.js';
 import { toMarkdown } from '../src/render.js';
 import { dayPage } from '../src/pages.js';
 
@@ -90,6 +91,10 @@ test('중요도: CVSS·EPSS 반영과 근거 표시, 업계 소식은 참고', (
 test('CVE 정보: 점수와 제품명, 빈 기록', () => {
   const rec = { containers: { cna: { affected: [{ vendor: 'Cisco', product: 'Cisco ASA' }] }, adp: [{ metrics: [{ other: {} }, { cvssV3_1: { baseScore: 9.8 } }] }] } };
   assert.deepEqual(parseCve(rec), { cvss: 9.8, product: 'Cisco ASA' });
+  const full = parseCve({ containers: { cna: { affected: [{ vendor: 'Acme', product: 'VPN', versions: [{ status: 'affected', version: '1', lessThan: '2.5' }] }], references: [{ url: 'javascript:alert(1)', tags: ['vendor-advisory'] }, { url: 'https://acme.test/a', tags: ['vendor-advisory'] }], workarounds: [{ value: 'Disable  X' }] },
+    adp: [{ metrics: [{ cvssV3_1: { baseScore: 9.8, vectorString: 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N' } }, { other: { type: 'ssvc', content: { options: [{ Automatable: 'yes' }, { Exploitation: 'poc' }] } } }] }] } });
+  assert.deepEqual([full.versions, full.advisory, full.workaround], ['2.5 미만', 'https://acme.test/a', 'Disable X']);
+  assert.deepEqual(conditions(full), ['네트워크로 공격', '로그인 불필요', '자동화 공격 가능', '공격 코드 공개']);
   assert.deepEqual(parseCve({ containers: { cna: { affected: [{ vendor: 'n/a', product: 'n/a' }] } } }), { cvss: null, product: '' });
   assert.deepEqual(parseCve({}), { cvss: null, product: '' });
 });
@@ -99,4 +104,47 @@ test('수집: KEV 기한과 제품, 제외할 제목', () => {
   assert.deepEqual([k.product, k.added, k.due, k.ransomware], ['Acme VPN', '2026-12-18', '2026-12-25', true]);
   const xml = '<rss><channel><item><title>ISC Stormcast For Friday</title><link>https://a.test/1</link></item><item><title>Real</title><link>https://a.test/2</link></item></channel></rss>';
   assert.deepEqual(parseRss(xml, { ...src, skip: 'stormcast' }).map((i) => i.title), ['Real']);
+});
+
+test('사실 추출: 상태, 규모와 기준, 부정문, 잘린 문장', () => {
+  assert.deepEqual(['38만9,450', '2만6000', '1,848만', '4만9천', '7,173', '1억 2000만'].map(koreanNumber), [389450, 26000, 18480000, 49000, 7173, 120000000]);
+  assert.equal(readable(389450), '38만 9,450');
+  const f = (title, summary = '') => analyze([item(title, { summary })])[0];
+  const a = f('A사, 1만5,602명 개인정보 유출 확인');
+  assert.deepEqual([a.facts.status, a.facts.scale.n, a.facts.scale.basis], ['피해 확인', 15602, '발표 기준']);
+  const b = f('다크웹에 해커 “파일 20만여 개 보유” 주장', 'A사 정보 유출 자료라고 했다.');
+  assert.ok(!b.reasons.some((x) => x.startsWith('피해 ')));
+  assert.equal(f('B사 서버 해킹 의심…개인정보 유출 가능성', '조사에 착수했다. 규모는 확인되지 않았다.').facts.status, '의심·조사 중');
+  assert.equal(f('주정부, 개인정보 노출 인정', '주민 500만여명에게 개인정보 노출 사고를 알렸다.').facts.scale, null);
+  assert.deepEqual(f('C사 개인정보 유출', '이메일이 유출됐다. 카드번호는 유출되지 않았다. 비밀번호는 유출').facts.leaked, ['연락처']);
+  assert.equal(f('Acme breach impacts up to 2.24 million accounts').facts.scale.text, '최대 224만 계정');
+  assert.equal(f('금융권 해킹 피해 급증, 작년보다 9.7배').category, '동향·수사');
+  assert.equal(excerpt('첫 문장이다.둘째 문장이다. 잘린 문'), '첫 문장이다. 둘째 문장이다.');
+  assert.equal(excerpt('유출됐다.e-hon은 밝혔다.'), '유출됐다. e-hon은 밝혔다.');
+  assert.equal(excerpt('ASP.NET을 쓴다.'), 'ASP.NET을 쓴다.');
+});
+
+test('할 일: 담당자와 이용자를 나누고, 악용되지 않았다는 문장은 점수에 넣지 않는다', () => {
+  const info = new Map([['CVE-2026-11111', { cvss: 9.8, vector: 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N' }]]);
+  const [v] = analyze([item('장비 취약점 CVE-2026-11111', { summary: '실제 공격은 확인되지 않았다.' })], { info });
+  assert.ok(!v.reasons.includes('실제 공격 보도'));
+  assert.match(action({ ...v, info: Object.fromEntries(info) }, v.facts).text, /로그인 없이/);
+  const [u] = analyze([item('쇼핑몰 해킹으로 개인정보 유출 확인…카드번호까지')]);
+  assert.equal(action(u, u.facts).who, '이용자');
+});
+
+test('묶기: 같은 날 추가된 같은 제품의 KEV는 한 이슈, 모음 기사는 따로', () => {
+  const kevItem = (n) => item(`Flaw (CVE-2026-1111${n})`, { kev: true, product: 'Acme VPN', added: '2026-12-18' });
+  const r = analyze([kevItem(1), kevItem(2)], { kev: new Map([['CVE-2026-11111', {}], ['CVE-2026-11112', {}]]) });
+  assert.equal(r.length, 1);
+  assert.match(r[0].title, /^Acme VPN 취약점 2건/);
+  const s = { summary: 'Qilindra gang hit Examplecorp and 12,345 records' };
+  assert.ok(!sameIssue(item('Examplecorp breached by Qilindra', s), item('In Other News: Examplecorp breached by Qilindra', s)));
+});
+
+test('관련 이슈: 합치지 않은 같은 회사 소식을 연결', () => {
+  const r = relate(analyze([item('한국예시공사 개인정보 유출 확인'), item('다크웹에 해커 “한국예시공사 자료 보유” 주장'), item('전혀다른회사 랜섬웨어 감염')]), noise);
+  const of = (t) => r.find((i) => i.title.includes(t));
+  if (of('유출 확인') !== of('자료 보유')) assert.deepEqual(of('유출 확인').related, [of('자료 보유').id]);
+  assert.deepEqual(of('전혀다른회사').related, []);
 });

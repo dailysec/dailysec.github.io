@@ -25,7 +25,7 @@ test('웹사이트: 날짜 이동, 이전 보도, 검색 자료, RSS, 게시 파
     await buildSite(from, to);
     const read = (f) => readFileSync(join(to, f), 'utf8');
     assert.deepEqual(readdirSync(to).sort(), ['.nojekyll', '2026-01-01.html', '2026-01-02.html', '2026-01-03.html', '404.html', 'about.html', 'app.js', 'archive.html',
-      'feed.xml', 'icon.svg', 'index.html', 'manifest.webmanifest', 'search.json', 'style.css', 'trends.html', 'urgent.xml']);
+      'domestic.xml', 'feed.xml', 'feeds', 'icon.svg', 'index.html', 'manifest.webmanifest', 'search.json', 'sector.xml', 'style.css', 'trends.html', 'urgent.xml', 'vendors.js', 'vulns.xml']);
     assert.match(read('index.html'), /<h1>1월 3일/);
     assert.match(read('index.html'), /이전 보도 <a href="2026-01-01\.html#i-/);
     assert.match(read('2026-01-02.html'), /2026-01-01\.html" rel="prev">.*2026-01-03\.html" rel="next"/);
@@ -34,7 +34,8 @@ test('웹사이트: 날짜 이동, 이전 보도, 검색 자료, RSS, 게시 파
       assert.ok(!/ style=| on\w+="|<취약점>|undefined|NaN/.test(read(f)), f);
     }
     assert.equal(JSON.parse(read('search.json')).length, 2);
-    for (const f of ['feed.xml', 'urgent.xml']) assert.equal(XMLValidator.validate(read(f)), true);
+    for (const f of ['feed.xml', 'urgent.xml', 'domestic.xml', 'sector.xml', 'vulns.xml', 'feeds/microsoft.xml']) assert.equal(XMLValidator.validate(read(f)), true);
+    assert.ok(!read('index.html').includes('조건에 맞는 이슈가 없습니다'));
     const urgent = new XMLParser().parse(read('urgent.xml')).rss.channel.item;
     assert.equal(urgent.length, 2);
     assert.match(urgent[0].link, /2026-01-03\.html#i-/);

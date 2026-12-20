@@ -108,6 +108,41 @@ g:hover>.hit{fill:var(--soft)}
 .c-hi{fill:var(--c-hi)}.c-mid{fill:var(--c-mid)}
 footer.wrap{margin-top:56px;padding-block:20px 40px;border-top:1px solid var(--line);color:var(--sub);font-size:14px}
 
+.level h2 i,.levels i,.tag i{font-style:normal;font-size:.75em;margin-right:5px;vertical-align:.08em}
+.health{font-size:14px;color:var(--sub);margin:-10px 0 18px}
+.pair{display:flex;gap:6px}
+button[aria-pressed=true]:not(.levels button){background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.badges{display:flex;flex-wrap:wrap;gap:4px 6px}
+.b{font-size:13px;line-height:1.5;padding:1px 7px;border-radius:4px;background:var(--lo-bg);color:var(--ink)}
+.b small{font-size:12px;color:var(--lo)}
+.b.ok{background:none;box-shadow:inset 0 0 0 1px var(--sub)}
+.b.new{background:var(--link);color:var(--bg);font-weight:600}
+.todo{max-width:44em;padding:8px 12px;background:var(--soft);border-radius:6px;font-size:15px}
+.todo b{margin-right:6px}
+.cves li{padding:4px 0}
+.cves li>span{display:block}
+.rel,.src{font-size:14px;color:var(--sub)}
+.issue summary{font-weight:400;padding:4px 0;width:fit-content}
+.issue details ul{margin:2px 0 6px;padding-left:20px}
+.issue details p{margin:0 0 6px}
+.own{display:flex;gap:8px;margin-top:8px}
+.own select,.own button{min-height:34px;padding:3px 10px;font-size:14px}
+.marked h3,.marked .sum,.marked .badges{opacity:.72}
+.expand,#fold{display:none}
+.compact .expand{display:block}
+.compact .issue:not(.open) .more{display:none}
+.compact .issue:not(.open) .sum{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.compact .issue{padding:12px 0}
+#known:empty{display:none}
+.kev li>span{display:block}
+.keys div{display:flex;gap:10px;align-items:baseline;font-size:14px}
+.keys dt{min-width:52px;margin-top:4px}
+kbd{font:600 13px/1 ui-monospace,Consolas,monospace;background:var(--soft);border:1px solid var(--line);border-radius:4px;padding:2px 6px}
+.feeds{display:flex;flex-wrap:wrap;gap:4px 16px}
+h3{font-size:17px}
+@media(prefers-contrast:more){:root{--sub:var(--ink);--line:var(--ink)}.b,.levels button{box-shadow:inset 0 0 0 1px currentColor}}
+@media(forced-colors:active){.b,.tag,.todo{border:1px solid}}
+
 @media(max-width:860px){
 .cols{grid-template-columns:minmax(0,1fr)}
 .dateline nav{margin-left:0;width:100%}
@@ -117,9 +152,12 @@ h1{font-size:26px}
 .bar .wrap{padding-top:8px}
 .brand{width:100%}
 .tools label:not(.grow){flex:1 1 130px}
-.tools select{width:100%;min-width:0}
-.levels{width:100%}
-.levels button{flex:1}
+.tools label select{width:100%;min-width:0}
+.pair{flex:1 1 100%}.pair label{flex:1!important}
+.levels{width:100%;flex-wrap:wrap}
+.levels button{flex:1;padding-inline:8px}
+#fold{display:block}
+.tools:has(#fold):not(.unfolded)>:not(.levels,.grow,#fold,#status){display:none}
 table{display:block;overflow-x:auto}
 svg text{font-size:22px}
 svg .minor{display:none}

@@ -11,6 +11,7 @@ npm run brief
 
 - 기본 범위는 최근 24시간입니다. 며칠 쉬었다면 마지막 실행 이후부터, 최대 7일치를 모읍니다.
 - 범위를 직접 정하려면 `node src/index.js --hours=48`처럼 실행합니다.
+- 같은 날 다시 실행하면 앞서 실은 기사를 유지하고, 새로 들어온 이슈를 표시합니다.
 - 이전 날짜의 브리핑에 나온 기사는 다시 나오지 않습니다. 기록은 `data/state.json`에 있습니다.
 - 일부 사이트 수집에 실패하면 브리핑 위쪽에 표시하고, 모두 실패하면 파일을 만들지 않고 종료 코드 1로 끝납니다.
 
@@ -32,8 +33,10 @@ powershell -ExecutionPolicy Bypass -File scripts\set-api-key.ps1
 
 ## 고치기
 
-- 사이트 추가·삭제: `sources.json` (RSS 주소를 넣으면 됩니다. `weight`는 중요도 가산점입니다.)
-- 특정 제목 빼기: `sources.json`의 `skip`에 정규식으로 적습니다.
+- 사이트 추가·삭제: `sources.json` (RSS 주소를 넣으면 됩니다. `weight`는 중요도 가산점, `kind`는 공식·연구·언론 구분입니다.)
+- 특정 제목 빼기: `skip`, 종합지에서 보안 기사만 고르기: `only`. 둘 다 `sources.json`에 정규식으로 적습니다.
+- 진행 상태, 피해 규모, 할 일 문구: `src/facts.js`
+- 제품의 한글·영문 이름과 제품별 RSS: `src/vendors.js`
 - 중요도·분류 규칙: `src/analyze.js`의 `RULES`, `THRESHOLD`, `CATEGORIES`
 - 화면: `src/pages.js`, `web/style.css`, `web/app.js`. 지난 브리핑도 JSON에서 다시 그리므로 함께 바뀝니다.
 - 테스트: `npm test`
@@ -41,6 +44,9 @@ powershell -ExecutionPolicy Bypass -File scripts\set-api-key.ps1
 ## 한계
 
 - 중요도는 키워드, 보도 매체 수, CISA의 악용 확인 목록(KEV), CVSS(CVE.org), EPSS(FIRST)로 매긴 점수라 틀릴 수 있습니다. 점수표는 사이트의 안내 화면에 있습니다.
+- 진행 상태와 피해 규모는 제목과 소개문의 표현에서 읽어 냅니다. 할 일은 공격 조건과 유출 항목에 맞춘 일반 안내이며 공식 권고를 대신하지 않습니다.
+- 기사 수정은 피드에 남아 있는 동안만 알아챕니다. 기사 삭제는 확인하지 않습니다.
+- 관심 제품과 처리 상태는 브라우저에만 저장되어 다른 기기와 공유되지 않습니다.
 - 같은 사건 묶기는 겹치는 드문 단어로 판단하므로, 한국어 기사와 영어 기사가 따로 나올 수 있습니다.
 - AI 요약은 기사 본문이 아니라 피드의 소개문을 바탕으로 하며, 틀릴 수 있습니다.
 - AI를 쓰지 않으면 소개문 앞부분이 그대로 나오고, 영문 기사는 번역되지 않습니다.
@@ -64,7 +70,7 @@ Unregister-ScheduledTask -TaskName SecurityBriefing
 GitHub Actions가 매일 07:37, 12:37, 17:37(한국 시간)에 그날 브리핑을 갱신해 https://seokangsik.github.io/security-briefing/ 에 게시합니다.
 GitHub 사정으로 늦어질 수 있습니다.
 
-- 구독: `feed.xml`(매일 브리핑), `urgent.xml`(긴급 이슈)
+- 구독: `feed.xml`(매일 브리핑), `urgent.xml`(긴급 이슈), `domestic.xml`(국내), `sector.xml`(금융·공공), `vulns.xml`(취약점), `feeds/제품.xml`
 - 바로 실행: 저장소의 Actions → 보안 브리핑 → Run workflow
 - 설정: `.github/workflows/daily.yml`, 실행 순서: `scripts/cloud-run.sh`
 - 지난 브리핑(90일)과 실행 기록은 `data` 브랜치에 저장됩니다.

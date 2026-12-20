@@ -8,13 +8,10 @@ const store = {
 };
 for (const el of $$('.js')) el.hidden = false;
 
-// 국내 기사와 해외 기사가 같은 제품을 다르게 적으므로 함께 찾는다.
-const ALIASES = [['microsoft', '마이크로소프트', 'ms'], ['windows', '윈도우', '윈도'], ['exchange', '익스체인지'], ['fortinet', '포티넷', 'fortigate', 'fortiweb', 'fortios'],
-  ['cisco', '시스코'], ['oracle', '오라클'], ['sonicwall', '소닉월'], ['vmware', '브이엠웨어'], ['apache', '아파치'], ['barracuda', '바라쿠다'], ['adobe', '어도비'],
-  ['google', '구글'], ['chrome', '크롬'], ['apple', '애플'], ['samsung', '삼성'], ['citrix', '시트릭스'], ['ivanti', '이반티'], ['palo alto', '팔로알토'], ['linux', '리눅스'],
-  ['android', '안드로이드'], ['wordpress', '워드프레스'], ['drupal', '드루팔'], ['gitlab', '깃랩'], ['github', '깃허브'], ['acronis', '아크로니스'], ['check point', '체크포인트']];
+// 같은 제품의 여러 이름은 vendors.js의 VENDORS에 있다(사이트를 만들 때 생성).
+const ALIASES = typeof VENDORS === 'undefined' ? [] : VENDORS;
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const one = (w) => (/^[\x00-\x7f]+$/.test(w) ? `(?<![a-z0-9])${escapeRe(w)}${w.length > 3 ? '' : '(?![a-z0-9])'}` : escapeRe(w));
+const one = (w) => (/^[\x00-\x7f]+$/.test(w) ? `(?<![a-z0-9])${escapeRe(w)}${w.length > 4 ? '' : '(?![a-z0-9])'}` : escapeRe(w));
 const wordRe = (w) => new RegExp((ALIASES.find((g) => g.includes(w)) ?? [w]).map(one).join('|'));
 const matcher = (query) => { const res = query.toLowerCase().trim().split(/\s+/).filter(Boolean).map(wordRe); return (t) => res.every((r) => r.test(t)); };
 
@@ -25,54 +22,193 @@ if (generated && $('#stale')) {
   if (hours >= 20) { $('#stale').textContent = `마지막 갱신이 ${hours}시간 전입니다. 자동 갱신이 늦어지고 있을 수 있습니다.`; $('#stale').hidden = false; }
 }
 
+// 오타 찾기: 두 단어가 몇 글자 다른지 센다.
+const distance = (a, b) => {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    row = next;
+  }
+  return row[b.length];
+};
+const describe = (w) => {
+  const group = ALIASES.find((g) => g.includes(w));
+  if (group) return `${w}: ${group.filter((x) => x !== w).slice(0, 4).join(', ')}도 함께 찾습니다.`;
+  const near = w.length >= 4 && ALIASES.flat().find((x) => x.length >= 4 && Math.abs(x.length - w.length) <= 2 && distance(x, w) <= (w.length > 6 ? 2 : 1));
+  return near ? `${w}: 혹시 ${near}인가요?` : '';
+};
+
+// 붙여넣는 곳에 맞춘 복사. 서식 있는 글은 Teams·메일에서 링크가 살아 있다.
+const escapeHtml = (t) => t.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+const formatted = (title, list, kind) => {
+  if (kind === 'brief') {
+    const hot = list.filter((i) => i.level === '긴급').slice(0, 3);
+    return { n: hot.length, text: [`${title} 긴급 ${list.filter((i) => i.level === '긴급').length}건`, ...hot.map((i, n) => `${n + 1}. ${i.title} ${i.link}`)].join('\n') };
+  }
+  const md = (t) => t.replace(/([\\[\]*_`<>])/g, '\\$1');
+  const line = { slack: (i) => `*[${i.level}] ${i.title.replace(/\*/g, '')}*\n${i.todo ? `${i.todo}\n` : ''}${i.link}`, md: (i) => `- **[${i.level}]** [${md(i.title)}](${i.link.replace(/[()]/g, encodeURIComponent).replace(/\(/g, '%28').replace(/\)/g, '%29')})${i.todo ? `\n  - ${md(i.todo)}` : ''}`,
+    rich: (i) => `[${i.level}] ${i.title}\n${i.todo ? `${i.todo}\n` : ''}${i.link}` }[kind];
+  const text = [kind === 'md' ? `## ${title}\n` : kind === 'slack' ? `*${title}*\n` : `${title}\n`, list.map(line).join(kind === 'md' ? '\n' : '\n\n')].join('\n');
+  const html = kind === 'rich' && `<h3>${escapeHtml(title)}</h3><ul>${list.map((i) => `<li><b>[${i.level}]</b> <a href="${escapeHtml(i.link)}">${escapeHtml(i.title)}</a>${i.todo ? `<br>${escapeHtml(i.todo)}` : ''}</li>`).join('')}</ul>`;
+  return { n: list.length, text, html };
+};
+const copy = async (title, list, kind) => {
+  const { n, text, html } = formatted(title, list, kind);
+  if (!n) { $('#status').textContent = '복사할 이슈가 없습니다.'; return; }
+  try {
+    if (html && self.ClipboardItem) await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([text], { type: 'text/plain' }) })]);
+    else await navigator.clipboard.writeText(text);
+    $('#status').textContent = `${n}건을 복사했습니다.`;
+  } catch { $('#status').textContent = '브라우저가 복사를 막았습니다.'; }
+};
+if ($('#format')) {
+  if ([...$('#format').options].some((o) => o.value === store.get('format'))) $('#format').value = store.get('format');
+  $('#format').addEventListener('change', () => store.set('format', $('#format').value));
+}
+$('#copyweek')?.addEventListener('click', (e) => copy(e.currentTarget.dataset.title, $$('.ranked li').map((li) => ({ level: li.dataset.level, title: li.querySelector('a').textContent, link: li.dataset.link, todo: li.dataset.todo })), $('#format').value));
+
+// 이슈별로 표시한 상태. 이 브라우저에만 저장한다.
+const STATES = ['확인함', '조치 예정', '조치 완료', '해당 없음'];
+const loadMarks = () => {
+  try {
+    const all = JSON.parse(store.get('marks') || '{}');
+    return Object.fromEntries(Object.entries(all).filter(([, m]) => STATES.includes(m?.s) && m.at > Date.now() - 120 * 86400e3));
+  } catch { return {}; }
+};
+
+const toggle = (b) => { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(on)); return on; };
+const pressed = (b) => b?.getAttribute('aria-pressed') === 'true';
+
 if ($('#q')) {
   const issues = $$('.issue');
   const buttons = $$('.levels button');
   const other = $('.other');
   const watched = new Set();
+  const marks = loadMarks();
+  const idOf = (el) => el.id.slice(2);
+  const date = document.documentElement.dataset.date;
   const visible = (root) => [...root.querySelectorAll('.issue')].some((i) => !i.hidden);
+  const levelOf = (el) => (other?.contains(el) ? '업계·기타' : el.dataset.level);
 
   const apply = () => {
-    const on = new Set(buttons.filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.dataset.level));
-    const cat = $('#cat').value, region = $('#region').value, query = $('#q').value.trim(), only = $('#only').checked && watched.size > 0;
+    const on = new Set(buttons.filter(pressed).map((b) => b.dataset.level));
+    const cat = $('#cat').value, region = $('#region').value, who = $('#who').value, query = $('#q').value.trim(), only = $('#only').checked && watched.size > 0;
+    const fresh = pressed($('#fresh')), hide = pressed($('#hide'));
     const match = matcher(query);
+    let hidden = 0;
     for (const el of issues) {
-      el.hidden = !((other?.contains(el) || on.has(el.dataset.level)) && (!cat || el.dataset.cat === cat) && (!region || el.dataset.kr === region)
-        && match(el.dataset.text) && (!only || watched.has(el)));
+      const keep = on.has(levelOf(el)) && (!cat || el.dataset.cat === cat) && (!region || el.dataset.kr === region) && (!who || el.dataset.who === who)
+        && (!fresh || el.dataset.new === '1') && match(el.dataset.text) && (!only || watched.has(el));
+      const done = hide && marks[idOf(el)] && marks[idOf(el)].s !== '조치 예정';
+      if (keep && done) hidden++;
+      el.hidden = !keep || Boolean(done);
     }
     for (const s of $$('.level')) s.hidden = !visible(s);
-    const filtering = cat || region || query || only;
-    if (other) { other.hidden = !visible(other); if (filtering && !other.hidden) other.open = true; }
+    const filtering = cat || region || who || query || only || fresh;
+    if (other) { other.hidden = !visible(other); if ((filtering || (on.size === 1 && on.has('업계·기타'))) && !other.hidden) other.open = true; }
     const shown = issues.filter((i) => !i.hidden).length;
-    $('#none').hidden = shown > 0;
-    $('#status').textContent = filtering || on.size < 3 ? `${shown}건 표시` : '';
+    $('#none').textContent = issues.length && !shown ? '조건에 맞는 이슈가 없습니다.' : '';
+    $('#none').hidden = !$('#none').textContent;
+    $('#status').textContent = filtering || hidden || on.size < buttons.length ? `${shown}건 표시${hidden ? `, 처리한 ${hidden}건 숨김` : ''}` : '';
   };
   const watch = () => {
     watched.clear();
-    const words = $('#watch').value.toLowerCase().split(/[,\n]/).map((w) => w.trim()).filter(Boolean).map(wordRe);
+    const typed = $('#watch').value.toLowerCase().split(/[,\n]/).map((w) => w.trim()).filter(Boolean);
+    const words = typed.map(wordRe);
     for (const el of issues) {
       const hit = words.some((r) => r.test(el.dataset.text));
       el.classList.toggle('watched', hit);
       if (hit) watched.add(el);
     }
+    $('#known').textContent = typed.map(describe).filter(Boolean).slice(0, 4).join(' ');
     $('#only').disabled = !watched.size;
     $('#watchcount').textContent = !words.length ? '' : watched.size ? `관련 이슈 ${watched.size}건` : '이 날은 관련 이슈가 없습니다.';
     apply();
   };
-  for (const b of buttons) b.addEventListener('click', () => { b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true')); apply(); });
-  for (const id of ['#cat', '#region', '#only']) $(id).addEventListener('change', apply);
+  const showPlan = () => {
+    const list = Object.entries(marks).filter(([, m]) => m.s === '조치 예정').sort((a, b) => a[1].at - b[1].at);
+    $('#plan').hidden = !list.length;
+    $('#plan ul').replaceChildren(...list.map(([id, m]) => {
+      const li = document.createElement('li'), a = document.createElement('a'), span = document.createElement('span');
+      a.href = `${/^\d{4}-\d\d-\d\d$/.test(m.d) ? m.d : ''}.html#i-${encodeURIComponent(id)}`;
+      a.textContent = m.t;
+      span.textContent = ` ${m.d}`;
+      li.append(a, span);
+      return li;
+    }));
+  };
+
+  for (const el of issues) {
+    const bar = document.createElement('div'), select = document.createElement('select'), more = document.createElement('button');
+    bar.className = 'own';
+    more.type = 'button'; more.className = 'expand'; more.textContent = '펼치기'; more.setAttribute('aria-expanded', 'false');
+    more.addEventListener('click', () => { const open = el.classList.toggle('open'); more.textContent = open ? '접기' : '펼치기'; more.setAttribute('aria-expanded', String(open)); });
+    select.setAttribute('aria-label', `내 처리 상태: ${el.querySelector('h3').textContent}`);
+    select.append(new Option('처리 상태', ''), ...STATES.map((s) => new Option(s, s)));
+    select.value = marks[idOf(el)]?.s ?? '';
+    el.classList.toggle('marked', Boolean(select.value));
+    select.addEventListener('change', () => {
+      const id = idOf(el);
+      if (select.value) marks[id] = { s: select.value, t: el.querySelector('h3').textContent.slice(0, 120), d: date, at: Date.now() };
+      else delete marks[id];
+      store.set('marks', JSON.stringify(marks));
+      el.classList.toggle('marked', Boolean(select.value));
+      showPlan();
+      apply();
+    });
+    bar.append(more, select);
+    el.append(bar);
+  }
+
+  const setView = (compact) => {
+    document.body.classList.toggle('compact', compact);
+    $('#view').setAttribute('aria-pressed', String(compact));
+  };
+  // 휴대폰에서는 간단히 보기가 기본이다. 직접 고르면 그 선택을 따른다.
+  setView(store.get('view') ? store.get('view') === 'compact' : matchMedia('(max-width:560px)').matches);
+  $('#view').addEventListener('click', () => { const on = !pressed($('#view')); setView(on); store.set('view', on ? 'compact' : 'full'); });
+  // 좁은 화면에서는 필터가 첫 이슈를 밀어내지 않게 접어 둔다.
+  $('#fold').addEventListener('click', () => $('#fold').setAttribute('aria-expanded', String($('.tools').classList.toggle('unfolded'))));
+  if (store.get('hide') === '1') $('#hide').setAttribute('aria-pressed', 'true');
+  $('#hide').addEventListener('click', () => { store.set('hide', toggle($('#hide')) ? '1' : ''); apply(); });
+  $('#fresh')?.addEventListener('click', () => { toggle($('#fresh')); apply(); });
+  for (const b of buttons) b.addEventListener('click', () => { toggle(b); apply(); });
+  for (const id of ['#cat', '#region', '#who', '#only']) $(id).addEventListener('change', apply);
   $('#q').addEventListener('input', apply);
   $('#watch').value = store.get('watch');
   $('#watch').addEventListener('input', () => { store.set('watch', $('#watch').value); watch(); });
+  showPlan();
   watch();
 
-  $('#copy').addEventListener('click', async () => {
-    const list = issues.filter((i) => !i.hidden && i.dataset.level !== '참고');
-    const text = [`보안 브리핑 ${$('h1').textContent}`, ...list.map((i) => `[${i.dataset.level}] ${i.querySelector('h3').textContent}\n${i.querySelector('h3 a').href}`)].join('\n\n');
-    try { await navigator.clipboard.writeText(text); $('#status').textContent = `긴급·주의 ${list.length}건을 복사했습니다.`; }
-    catch { $('#status').textContent = '브라우저가 복사를 막았습니다.'; }
-  });
+  $('#copy').addEventListener('click', () => copy(`보안 브리핑 ${$('h1').textContent}`, issues.filter((i) => !i.hidden && i.dataset.level !== '참고')
+    .map((i) => ({ level: i.dataset.level, title: i.querySelector('h3').textContent, link: i.querySelector('h3 a').href, todo: i.dataset.todo })), $('#format').value));
 
+  const only = (level) => {
+    const alone = buttons.every((b) => pressed(b) === (b.dataset.level === level));
+    for (const b of buttons) b.setAttribute('aria-pressed', String(!level || alone || b.dataset.level === level));
+    apply();
+  };
+  self.dayKeys = { 1: () => only('긴급'), 2: () => only('주의'), 3: () => only('참고'), 0: () => only(''), h: () => $('#hide').click(), v: () => $('#view').click(),
+    k: () => { $('#region').value = $('#region').value === '1' ? '' : '1'; apply(); } };
+}
+
+// 단축키는 글자를 입력하는 중이거나 조합 키를 누를 때는 동작하지 않는다.
+if ($('#keyson')) {
+  $('#keyson').checked = store.get('keys') !== 'off';
+  $('#keyson').addEventListener('change', () => store.set('keys', $('#keyson').checked ? '' : 'off'));
+}
+document.addEventListener('keydown', (e) => {
+  if (store.get('keys') === 'off' || e.ctrlKey || e.metaKey || e.altKey || e.isComposing || e.target.closest?.('input,select,textarea,[contenteditable]')) return;
+  // 한글 입력 상태에서도 같은 자판으로 동작하게 글자 대신 자판 위치를 본다.
+  const key = e.key === '/' ? '/' : /^(?:Key|Digit|Numpad)(\w)$/.exec(e.code)?.[1].toLowerCase();
+  const go = { t: './', s: 'archive.html', d: 'trends.html' }[key];
+  if (key === '/') { e.preventDefault(); ($('#q') ?? $('#search'))?.focus(); }
+  else if (go) location.href = go;
+  else self.dayKeys?.[key]?.();
+});
+
+if ($('#q')) {
   // 크롬 데스크톱에 내장된 번역 기능. 기기 안에서 처리되며, 없는 브라우저에서는 버튼이 나타나지 않는다.
   const pair = { sourceLanguage: 'en', targetLanguage: 'ko' };
   const targets = $$('.issue h3[lang=en] a, .issue .sum[lang=en]');
@@ -126,5 +262,9 @@ if ($('#search')) {
 }
 
 // 접힌 '업계·기타' 안의 이슈로 바로 들어온 경우 펼친다.
-const target = document.getElementById(location.hash.slice(1));
-if (target?.closest('details')) { target.closest('details').open = true; target.scrollIntoView(); }
+const reveal = () => {
+  const target = document.getElementById(location.hash.slice(1));
+  if (target?.closest('details')) { target.closest('details').open = true; target.scrollIntoView(); }
+};
+addEventListener('hashchange', reveal);
+reveal();

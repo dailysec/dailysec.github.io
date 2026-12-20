@@ -8,15 +8,44 @@ async function getJson(url) {
   return res.json();
 }
 
+const real = (s) => (s && !/^(?:n\/a|unknown|unspecified)$/i.test(s) ? s : '');
+const http = (u) => /^https?:\/\//.test(u ?? '');
+
+// 영향 버전을 짧게 적는다. 조건이 여럿이면 잘못 줄이지 않고 비워 둔다(공식 권고로 안내).
+function versionText(affected) {
+  const list = affected.flatMap((a) => (a.versions ?? []).filter((v) => v.status === 'affected').map((v) => (
+    real(v.lessThan) && v.lessThan !== '*' ? `${v.lessThan} 미만` : real(v.lessThanOrEqual) && v.lessThanOrEqual !== '*' ? `${v.lessThanOrEqual} 이하`
+      : /^(?:0|\*|-)?$/.test(v.version ?? '') || v.lessThan === '*' ? '' : v.version))).filter(Boolean);
+  const unique = [...new Set(list)];
+  return unique.length && unique.length <= 3 ? unique.join(', ').slice(0, 120) : '';
+}
+
+function productText(affected) {
+  const named = affected.filter((a) => real(a.product));
+  if (!named.length) return '';
+  const vendor = real(named[0].vendor);
+  const same = named.filter((a) => real(a.vendor) === vendor).map((a) => a.product.split(/\s+/));
+  // 'X 3.5', 'X 4.8'처럼 버전만 다른 제품은 공통 이름으로 줄인다.
+  let n = 0;
+  while (same.length > 1 && same.every((w) => w[n] && w[n] === same[0][n])) n++;
+  const name = n >= 2 ? same[0].slice(0, n).join(' ') : named[0].product;
+  return (name.toLowerCase().startsWith(vendor.toLowerCase()) ? name : `${vendor} ${name}`).trim().slice(0, 80);
+}
+
 export function parseCve(record) {
   const { cna = {}, adp = [] } = record.containers ?? {};
   const metrics = [cna, ...adp].flatMap((c) => c.metrics ?? []);
-  const pick = (key) => metrics.find((m) => typeof m[key]?.baseScore === 'number')?.[key].baseScore;
-  const real = (s) => (s && !/^(?:n\/a|unknown|unspecified)$/i.test(s) ? s : '');
-  const affected = cna.affected?.find((a) => real(a.product));
-  const vendor = real(affected?.vendor);
-  const product = !affected ? '' : affected.product.toLowerCase().startsWith(vendor.toLowerCase()) ? affected.product : `${vendor} ${affected.product}`;
-  return { cvss: pick('cvssV3_1') ?? pick('cvssV4_0') ?? pick('cvssV3_0') ?? null, product: product.trim().slice(0, 80) };
+  const best = ['cvssV3_1', 'cvssV4_0', 'cvssV3_0'].flatMap((k) => metrics.map((m) => m[k])).find((m) => typeof m?.baseScore === 'number');
+  const ssvc = Object.assign({}, ...metrics.filter((m) => m.other?.type === 'ssvc').flatMap((m) => m.other.content?.options ?? []));
+  const refs = [cna, ...adp].flatMap((c) => c.references ?? []).filter((x) => http(x.url));
+  const advisory = refs.find((x) => x.tags?.includes('vendor-advisory')) ?? (cna.references ?? []).find((x) => http(x.url) && x.tags?.includes('patch'));
+  const text = (list) => (list ?? []).map((x) => x.value).find(Boolean)?.replace(/\s+/g, ' ').trim().slice(0, 300);
+  const affected = cna.affected ?? [];
+  const out = { cvss: best?.baseScore ?? null, product: productText(affected) };
+  const extra = { vector: best?.vectorString, versions: versionText(affected), advisory: advisory?.url, workaround: text(cna.workarounds),
+    automatable: ssvc.Automatable === 'yes', poc: ssvc.Exploitation === 'poc' };
+  for (const [k, v] of Object.entries(extra)) if (v) out[k] = v;
+  return out;
 }
 
 export async function fetchCveInfo(ids) {
