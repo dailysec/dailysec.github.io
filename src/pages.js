@@ -155,7 +155,7 @@ export function archivePage(days) {
 <p>지난 브리핑과 실제 악용된 취약점 목록(CISA)을 함께 찾습니다. CVE 번호를 끝까지 입력하면 CVE.org와 FIRST에 그 번호를 조회해 상세 정보를 보여줍니다.</p>
 <div class="tools js" hidden><label class="grow"><span class="vh">검색어</span><input id="search" type="search" placeholder="제품, 회사, CVE 번호" autocomplete="off"></label></div>
 <div id="cve"></div><p id="found" role="status"></p><ol id="results" class="results"></ol><div id="kevhits"></div>
-<p><a href="products.html">제품별로 모아 보기</a></p>
+<p><a href="products.html">제품별로 모아 보기</a> · <a href="actors.html">공격 조직별로 모아 보기</a></p>
 <h2>날짜별</h2><table class="days"><thead><tr><th scope="col">날짜</th>${LEVELS.map((l) => `<th scope="col">${l}</th>`).join('')}<th scope="col">${OTHER}</th><th scope="col">가장 중요한 이슈</th></tr></thead><tbody>
 ${days.map((b) => `<tr><th scope="row"><a href="${b.date}.html">${shortDate(b.date)}</a></th>${LEVELS.map((l) => `<td>${count(b, l)}</td>`).join('')}<td>${others(b)}</td><td${b.issues[0] ? lang(b.issues[0].title) : ''}>${esc(b.issues[0]?.title ?? '')}</td></tr>`).join('')}</tbody></table>` });
 }
@@ -191,7 +191,7 @@ export function aboutPage(latest) {
   const points = [['CISA 악용 확인 목록(KEV)에 있음', 6], ['랜섬웨어 조직이 악용한 취약점', 2], ['CVSS 9.0 이상 / 7.0 이상', '2 / 1'], ['30일 내 악용 예측(EPSS) 50% 이상', 1],
     ['여러 매체가 보도', '최대 3'], ['KISA·보안 기업 발표', '최대 2'], ...SCALE.map(([, l, p]) => [l, p]), ...RULES.map(([l, , p]) => [`${l} 관련 표현`, p])];
   return page({ title: '안내·구독 | 보안 브리핑', current: 'about.html', body: `<h1>안내·구독</h1>
-<h2>할 수 있는 일</h2><dl><dt><a href="my.html">내 점검</a></dt><dd>쓰는 제품의 악용 취약점과 지원 종료일을 확인하고, 조치할 일에 기한과 메모를 붙입니다.</dd><dt><a href="incidents.html">유출 사고</a></dt><dd>이용 중인 서비스가 유출 사고 기사에 나왔는지 찾습니다.</dd><dt><a href="calendar.html">일정</a></dt><dd>정기 패치, 지원 종료, 조치 기한을 달력에 구독합니다.</dd><dt><a href="respond.html">사고 대응</a></dt><dd>신고 기한을 계산하고 점검표와 유출 항목별 대처법을 봅니다.</dd><dt><a href="report.html">리포트</a></dt><dd>경영진 보고에 쓸 주간·월간 요약을 보고 PDF와 엑셀용 데이터로 받습니다.</dd><dt><a href="glossary.html">용어 설명</a></dt><dd>CVE, 제로데이처럼 자주 나오는 보안 용어를 쉬운 말로 풀었습니다.</dd><dt><a href="products.html">제품별 보기</a></dt><dd>제품 하나의 최근 이슈, 악용 취약점, 지원 종료일을 모아 봅니다.</dd><dt><a href="archive.html">검색</a></dt><dd>지난 브리핑, 악용 취약점 목록, CVE 상세 정보를 찾습니다.</dd></dl>
+<h2>할 수 있는 일</h2><dl><dt><a href="my.html">내 점검</a></dt><dd>쓰는 제품의 악용 취약점과 지원 종료일을 확인하고, 조치할 일에 기한과 메모를 붙입니다.</dd><dt><a href="incidents.html">유출 사고</a></dt><dd>이용 중인 서비스가 유출 사고 기사에 나왔는지 찾습니다.</dd><dt><a href="calendar.html">일정</a></dt><dd>정기 패치, 지원 종료, 조치 기한을 달력에 구독합니다.</dd><dt><a href="respond.html">사고 대응</a></dt><dd>신고 기한을 계산하고 점검표와 유출 항목별 대처법을 봅니다.</dd><dt><a href="report.html">리포트</a></dt><dd>경영진 보고에 쓸 주간·월간 요약을 보고 PDF와 엑셀용 데이터로 받습니다.</dd><dt><a href="actors.html">공격 조직</a></dt><dd>랜섬웨어 조직처럼 이름이 알려진 공격자별로 보도를 모아 봅니다.</dd><dt><a href="glossary.html">용어 설명</a></dt><dd>CVE, 제로데이처럼 자주 나오는 보안 용어를 쉬운 말로 풀었습니다.</dd><dt><a href="products.html">제품별 보기</a></dt><dd>제품 하나의 최근 이슈, 악용 취약점, 지원 종료일을 모아 봅니다.</dd><dt><a href="archive.html">검색</a></dt><dd>지난 브리핑, 악용 취약점 목록, CVE 상세 정보를 찾습니다.</dd></dl>
 <h2>구독</h2><p>RSS 주소를 RSS 리더나 업무용 메신저의 RSS 앱에 등록하면 새 소식을 받아볼 수 있습니다.</p>
 <dl><dt>매일 브리핑</dt><dd>${feed('feed.xml')}</dd><dt>긴급 이슈만</dt><dd>${feed('urgent.xml')}</dd><dt>국내 긴급·주의</dt><dd>${feed('domestic.xml')}</dd><dt>금융·공공 관련</dt><dd>${feed('sector.xml')}</dd><dt>취약점 긴급·주의</dt><dd>${feed('vulns.xml')}</dd></dl>
 <h3>제품별</h3><p>쓰고 있는 제품의 피드만 골라 등록하면 관련 이슈가 있을 때만 새 글이 올라옵니다.</p><p class="feeds">${VENDORS.map(([n, k]) => `<a href="feeds/${slug(n)}.xml">${esc(n)}${/[가-힣]/.test(k ?? '') ? ` (${esc(k)})` : ''}</a>`).join(' ')}</p>

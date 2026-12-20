@@ -93,6 +93,7 @@ td{font-variant-numeric:tabular-nums}
 .facts div{display:flex;gap:12px;padding:6px 0;border-bottom:1px solid var(--line)}.facts dt{margin:0;flex:0 0 80px;color:var(--sub)}.facts dd{margin:0}
 .timeline{padding:0}.timeline small{display:block}
 .terms dl>div{padding:10px 0;border-bottom:1px solid var(--line)}.terms dt{margin:0}.terms dd{margin:2px 0 0}
+.actor h3 small{font-weight:400;color:var(--sub)}.actor{margin-bottom:20px}
 .crumb{margin:18px 0 -14px;font-size:14px}.plist{list-style:none;padding:0}.plist li{padding:8px 0;border-bottom:1px solid var(--line)}.plist small{display:block}
 .prods td:nth-child(5){min-width:200px}
 .ranked{padding-left:28px}

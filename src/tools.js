@@ -59,7 +59,7 @@ export function incidentsPage(list, wide = []) {
 <td>${leaked.join(', ') || '-'}</td><td><a href="respond.html?leak=${encodeURIComponent(needs.join(','))}#me">대처법</a></td></tr>`;
   });
   return page({ title: '유출 사고 | 보안 브리핑', current: 'incidents.html', tools: true, body: `<h1>유출 사고 현황</h1>
-<p>브리핑에 나온 해킹·정보 유출 사고를 모았습니다. 이용 중인 서비스가 있는지 찾아보고, 있으면 대처법을 확인하세요.</p>
+<p>브리핑에 나온 해킹·정보 유출 사고를 모았습니다. 이용 중인 서비스가 있는지 찾아보고, 있으면 대처법을 확인하세요. 누가 공격했는지는 <a href="actors.html">공격 조직별 보도</a>에서 볼 수 있습니다.</p>
 <div class="tools js" hidden><label class="grow"><span class="vh">회사나 서비스 이름</span><input id="incq" type="search" placeholder="회사나 서비스 이름" autocomplete="off"></label>
 <label>지역 <select id="inch"><option value="">전체</option><option value="1">국내</option><option value="0">해외</option></select></label>
 <label>업종(국내) <select id="inci"><option value="">전체</option>${INDUSTRIES.map((n) => `<option>${n}</option>`).join('')}</select></label>

@@ -13,6 +13,7 @@ import { gist } from '../src/gist.js';
 import { incidentsPage } from '../src/tools.js';
 import { atHome, cases, company, group, periods } from '../src/report.js';
 import { csv } from '../src/report-page.js';
+import { activity } from '../src/actors.js';
 import { caseFiles, timeline } from '../src/case-pages.js';
 import { productFiles } from '../src/products.js';
 import { label, productsOf } from '../src/vendors.js';
@@ -35,7 +36,7 @@ test('웹사이트: 날짜 이동, 이전 보도, 검색 자료, RSS, 게시 파
     writeFileSync(join(from, '2026-01-01.md'), 'x');
     await buildSite(from, to);
     const read = (f) => readFileSync(join(to, f), 'utf8');
-    assert.deepEqual(readdirSync(to).sort(), ['.nojekyll', '2026-01-01.html', '2026-01-02.html', '2026-01-03.html', '404.html', 'about.html', 'app.js', 'archive.html', 'calendar.html', 'calendar.ics',
+    assert.deepEqual(readdirSync(to).sort(), ['.nojekyll', '2026-01-01.html', '2026-01-02.html', '2026-01-03.html', '404.html', 'about.html', 'actors.html', 'app.js', 'archive.html', 'calendar.html', 'calendar.ics',
       'domestic.xml', 'eol.json', 'feed.xml', 'feeds', 'glossary.html', 'icon.svg', 'incidents.html', 'index.html', 'kev.json', 'lib', 'manifest.webmanifest', 'my.html', 'products.html', 'report-2026-01.html', 'report-data', 'report.html', 'respond.html', 'search.json', 'sector.xml', 'style.css', 'tools.js', 'trends.html', 'urgent.xml', 'vendors.js', 'vulns.xml']);
     assert.match(read('index.html'), /<h1>1월 3일/);
     assert.match(read('index.html'), /이전 보도 <a href="2026-01-01\.html#i-/);
@@ -186,4 +187,10 @@ test('사고 경과: 오래된 보도부터 늘어놓고 규모가 다르면 알
   assert.deepEqual([name, rest.length], ['case-a.html', 0]);
   assert.match(html, /규모가 다릅니다: 10만 명, 20만 명/);
   assert.ok(!html.includes('<해킹>') && !/ style=|undefined|NaN/.test(html));
+});
+
+test('공격 조직: 이름이 나온 기사만 모으고 비슷한 낱말은 잡지 않는다', () => {
+  const day = (...titles) => [{ date: '2026-12-20', issues: titles.map((title, n) => ({ id: 'i' + n, title, summary: '', category: '침해사고·유출', articles: [{ title }] })) }];
+  assert.deepEqual(activity(day('Akira ransomware gang', '랜섬웨어 조직 아키라 단속')).map((a) => [a.name, a.list.length]), [['아키라(Akira)', 2]]);
+  assert.deepEqual(activity(day('Google Play Store 악성 앱', '의료기관 병원 건라벨 오류', 'Eclopse tool')), []);
 });
