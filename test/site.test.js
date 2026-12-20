@@ -8,6 +8,7 @@ import { analyze } from '../src/analyze.js';
 import { schedule, slimEol, toIcs } from '../src/reference.js';
 import { parseList, zdnet } from '../src/archive.js';
 import { chains } from '../src/chains.js';
+import { industry } from '../src/industry.js';
 import { gist } from '../src/gist.js';
 import { incidentsPage } from '../src/tools.js';
 import { atHome, cases, company, group, periods } from '../src/report.js';
@@ -135,4 +136,12 @@ test('유출 사고 화면은 같은 회사의 후속 기사를 한 줄에 묶�
   assert.match(html, /이어진 소식 1건/);
   assert.match(html, /2026-12-01\.html#i-a/);
   assert.match(html, /2026-12-02\.html#i-b/);
+});
+
+test('업종은 피해를 본 곳을 기준으로 나누고, 모르면 미분류로 둔다', () => {
+  const of = (title, summary = '') => industry({ title, summary });
+  assert.deepEqual(['현대카드, 개인정보 유출 정황', '풀무원 해킹…계좌번호 유출', '숭실대, NHN클라우드 해킹 여파로 유출', '그린피스도 메타엠 해킹 피해', '바른손카드 또 털렸다... 축의금 계좌번호 유출', '삼성화재 위탁업체 메타엠 해킹'].map((x) => of(x)),
+    ['금융·결제', '유통·소비재', '교육', '종교·시민단체', '유통·소비재', '금융·결제']);
+  assert.equal(of('가나다 해킹', '가나다에서 개인정보가 유출됐다.'), '미분류');
+  assert.equal(of('가나다 해킹', '알뜰폰 사업자 가나다에서 개인정보가 유출됐다.'), 'IT·통신');
 });

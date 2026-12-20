@@ -61,7 +61,7 @@ const ITEMS = [['비밀번호', /비밀번호|passwords?\b|credentials/i], ['카
   ['주민등록번호', /주민등록번호|사회보장번호|social security/i], ['여권번호', /여권|passport/i], ['건강정보', /진료|검사 ?(?:정보|결과)|medical|health (?:data|information)/i],
   ['연락처', /전화번호|연락처|이메일|휴대전화|phone numbers?|email address/i]];
 // 사고가 아니라 통계, 해설, 제품 홍보, 제재 소식인 제목. 유출 사고 목록에서 뺀다.
-export const NOT_CASE = /기능 강화|기술로|공략|성과\]|\d+건 중|쇼크\]|제재$|\d%는|\d+곳서|^[“"][^”"]*[”"]$|[”"]\.{2,3} ?다크웹 시장|국제표준|주목$|이슈 진단\]|합동조사|확인 요청$/;
+export const NOT_CASE = /기능 강화|기술로|공략|성과\]|\d+건 중|쇼크\]|제재$|\d%는|\d+곳서|^[“"][^”"]*[”"]$|[”"]\.{2,3} ?다크웹 시장|국제표준|주목$|이슈 진단\]|합동조사|확인 요청$|전 세계 공격/;
 export const DENY = /않|미유출|없(?:다|었|는|음)|제외|아니|\bnot\b|\bno (?:evidence|indication)|n't\b/;
 
 const CLAIM = /주장|판매 ?(?:게시물|글)|보유하고 있다는 글|판매한다는 글|\bclaim(?:s|ed)?\b|alleged/i;

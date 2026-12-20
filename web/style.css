@@ -109,7 +109,7 @@ g:hover>.hit{fill:var(--soft)}
 .c-hi{fill:var(--c-hi)}.c-mid{fill:var(--c-mid)}.c-one{fill:var(--c-one)}
 svg a:hover>.hit,svg a:focus-visible>.hit,.now>.hit{fill:var(--soft)}
 svg a:focus-visible{outline:2px solid var(--link)}
-.pairs{display:grid;grid-template-columns:1fr 1fr;gap:0 32px}.pairs figure{margin-top:4px}
+.pairs{display:grid;grid-template-columns:1fr 1fr;gap:0 32px}.pairs figure{margin-top:4px}.pairs .tall{grid-row:span 2}
 .narrow{display:none}
 .fine{font-size:14px;color:var(--sub)}
 .mini{margin:0 0 8px}.mini .key{margin:0}.mini svg{margin-top:6px}

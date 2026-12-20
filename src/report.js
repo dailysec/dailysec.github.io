@@ -1,4 +1,5 @@
 // 임원 보고용 리포트의 집계. 화면은 report-page.js가 그린다.
+import { industry } from './industry.js';
 import { OTHER, byPriority } from './analyze.js';
 import { conditions, facts, sentences } from './facts.js';
 import { incidents } from './tools.js';
@@ -60,7 +61,7 @@ function why({ i, list }) {
 }
 
 // 국내 매체는 해외 사고도 많이 다룬다. 제목과 첫 문장에 나온 나라로 국내 사고를 가린다.
-const ABROAD = /팬박스|부킹닷컴|깃허브|퍼플렉시티|파페치|네슬레|액센츄어|넷플릭스|도어대시|패스워드 매니저|일본|미국|영국|호주|캐나다|중국|대만|홍콩|인도(?!네|적)|독일|프랑스|스페인|이탈리아|네덜란드|스위스|스웨덴|노르웨이|폴란드|러시아|우크라이나|이스라엘|이란|브라질|멕시코|싱가포르|베트남|태국|필리핀|인도네시아|유럽|글로벌 (?:보안|기업)|[美日英中獨佛]/;
+const ABROAD = /팬박스|님블바이츠|해킹 포럼|지엘아이넷|MS 웹서버|부킹닷컴|깃허브|퍼플렉시티|파페치|네슬레|액센츄어|넷플릭스|도어대시|패스워드 매니저|일본|미국|영국|호주|캐나다|중국|대만|홍콩|인도(?!네|적)|독일|프랑스|스페인|이탈리아|네덜란드|스위스|스웨덴|노르웨이|폴란드|러시아|우크라이나|이스라엘|이란|브라질|멕시코|싱가포르|베트남|태국|필리핀|인도네시아|유럽|글로벌 (?:보안|기업)|[美日英中獨佛]/;
 const HOME = /국내|한국(?!고고)|개인정보보호위|개인정보위|KISA|한국인터넷진흥원|금융감독원|금감원|행안부|과기정통부|경찰청/;
 export function atHome({ i }) {
   if (!i.articles.some((a) => a.region === '국내') || i.articles.some((a) => a.region === '해외')) return false;
@@ -106,7 +107,7 @@ export function cases(days, earlier, from = '') {
     const home = atHome(e);
     const g = out.find((o) => (who.length >= 2 && who === o.who && home === o.home) || (n >= 1000 && n % 1000 && n === size(o)) || (name && o.name && (o.name.startsWith(name) || name.startsWith(o.name))) || (n >= 1000 && n === size(o) && o.title.startsWith(head))
       || quoted(e.i.title).some((w) => o.title.includes(w)) || quoted(o.title).some((w) => e.i.title.includes(w)));
-    if (!g) { out.push({ ...e, name, who, before, home, title: titleOf([{ i: e.i }]), leaked: new Set(e.f.leaked), more: [] }); continue; }
+    if (!g) { out.push({ ...e, name, who, before, home, industry: industry(e.i), title: titleOf([{ i: e.i }]), leaked: new Set(e.f.leaked), more: [] }); continue; }
     g.more.push(e);
     for (const l of e.f.leaked) g.leaked.add(l);
     if (e.since < g.since) g.since = e.since;
