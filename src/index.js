@@ -5,7 +5,7 @@ import { LEVEL_ORDER, analyze, createMatcher, relate, selectNew } from './analyz
 import { fetchCveInfo } from './enrich.js';
 import { excerpt } from './facts.js';
 import { fetchEol, slimKev } from './reference.js';
-import { toMarkdown } from './render.js';
+import { pack, toMarkdown } from './render.js';
 
 const DAY = 86400e3;
 const at = (p) => fileURLToPath(new URL(`../${p}`, import.meta.url));
@@ -96,10 +96,7 @@ if (briefing.issues.length && process.argv.includes('--ai')) {
 }
 
 // 웹사이트는 이 JSON만으로 만든다. 화면을 바꾸면 지난 브리핑에도 적용된다.
-const kevOf = (c) => (kev.has(c) ? { due: kev.get(c).due, ransomware: kev.get(c).ransomware } : undefined);
-briefing.issues = briefing.issues.map((i) => ({ ...i, summary: i.ai ? i.summary : i.summary.slice(0, 300),
-  info: Object.fromEntries(i.cves.map((c) => [c, { ...info.get(c), advisory: info.get(c)?.advisory ?? kev.get(c)?.advisory, kev: kevOf(c) }])),
-  articles: i.articles.map(({ source, region, kind, title, link, time, at, titleCves }) => ({ source, region, kind, title, link, time, at, titleCves })) }));
+briefing.issues = pack(briefing.issues, { info, kev });
 briefing.sources = results.map((r) => ({ name: r.source.name, region: r.source.region, kind: r.source.kind, error: r.error, latest: r.latest, fresh: items.filter((i) => i.source === r.source.name).length }));
 briefing.kevRecent = recentKev
   .map((i) => ({ cve: i.cves[0], product: i.product, added: i.added, due: i.due, ransomware: i.ransomware, info: { ...info.get(i.cves[0]), advisory: info.get(i.cves[0])?.advisory ?? i.advisory } }));

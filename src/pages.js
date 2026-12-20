@@ -1,4 +1,5 @@
 // 웹사이트의 각 화면. 자바스크립트가 꺼져 있어도 본문은 모두 보인다.
+import { dailyCharts, miniChart } from './chart.js';
 import { CATEGORY_ORDER, OTHER, RULES, SCALE, THRESHOLD, byPriority } from './analyze.js';
 import { action, conditions, excerpt, facts } from './facts.js';
 import { LEVELS, clip, count, esc, kst, others, summaryLine } from './render.js';
@@ -90,11 +91,16 @@ const QUIET_DAYS = 30;
 function health(b) {
   const list = b.sources ?? [];
   if (!list.length) return '';
+  if (b.backfilledAt) {
+    const names = (key) => list.filter((x) => x[key]).map((x) => esc(x.name)).join(', ');
+    const [missing, partial] = [names('missing'), names('partial')];
+    return `<p class="health">${shortDate(new Date(b.backfilledAt + 9 * 3600e3).toISOString().slice(0, 10))}에 지난 기사를 모아 만든 브리핑입니다. 악용 확인과 예측값은 ${shortDate(b.date)} 기준이고, CVSS 점수는 모은 날 기준입니다.${missing ? ` 이 날의 기사를 구하지 못한 곳: ${missing}.` : ''}${partial ? ` 일부만 구한 곳: ${partial}.` : ''}</p>`;
+  }
   const bad = list.filter((x) => x.error), quiet = list.filter((x) => x.latest && x.latest < b.generatedAt - QUIET_DAYS * DAY);
   return `<p class="health">수집 ${list.length}곳 중 ${list.length - bad.length}곳 정상 · 새 기사가 있던 곳 ${list.filter((x) => x.fresh).length}곳${quiet.length ? ` · ${QUIET_DAYS}일 넘게 새 글이 없는 곳: ${quiet.map((x) => esc(x.name)).join(', ')}` : ''} <a href="about.html#sources">수집 상태</a></p>`;
 }
 
-export function dayPage(b, { prev, next, latest = true, earlier = () => [], head = '' } = {}) {
+export function dayPage(b, { prev, next, latest = true, earlier = () => [], head = '', days = [] } = {}) {
   const main = b.issues.filter((i) => i.category !== OTHER);
   const other = b.issues.filter((i) => i.category === OTHER);
   const section = (level) => {
@@ -106,8 +112,8 @@ export function dayPage(b, { prev, next, latest = true, earlier = () => [], head
   const byId = new Map(b.issues.map((i) => [i.id, i]));
   const late = b.runs?.length > 1 ? b.issues.filter((i) => i.added > b.runs[0]).length : 0;
   const body = `
-<div class="dateline"><h1>${longDate(b.date)}</h1><p>${kst(b.generatedAt, { timeStyle: 'short' })} 갱신 · 기사 ${b.articleCount}건을 이슈 ${b.issues.length}건으로 정리 (${summaryLine(b)})</p>
-<nav aria-label="날짜 이동">${prev ? `<a href="${prev}.html" rel="prev">← ${shortDate(prev)}</a>` : ''}${next ? `<a href="${next}.html" rel="next">${shortDate(next)} →</a>` : ''}${latest ? '' : '<a href="./">최신</a>'}</nav></div>
+<div class="dateline"><h1>${longDate(b.date)}</h1><p>${b.backfilledAt ? '' : `${kst(b.generatedAt, { timeStyle: 'short' })} 갱신 · `}기사 ${b.articleCount}건을 이슈 ${b.issues.length}건으로 정리 (${summaryLine(b)})</p>
+<nav aria-label="날짜 이동">${prev ? `<a href="${prev}.html" rel="prev">← ${shortDate(prev)}</a>` : ''}${next ? `<a href="${next}.html" rel="next">${shortDate(next)} →</a>` : ''}${latest ? '' : '<a href="./">최신</a>'}${days.length > 1 ? '<a href="trends.html#daily">일별 그래프</a>' : ''}</nav></div>
 ${health(b)}
 <p class="notice" id="stale" hidden></p>
 ${head}
@@ -133,6 +139,7 @@ ${other.length ? `<details class="other"><summary>${OTHER} ${other.length}건</s
 <section class="js" id="plan" hidden><h2>조치 예정</h2><ul class="kev"></ul></section>
 <section class="js" hidden><h2>내 관심 제품</h2><label for="watch">쓰고 있는 제품이나 회사를 쉼표로 적으면 관련 이슈를 표시합니다. 이 브라우저에만 저장됩니다.</label>
 <input id="watch" type="text" placeholder="예: Fortinet, Exchange, 오라클" autocomplete="off" aria-describedby="known"><p id="known"></p><label class="check"><input type="checkbox" id="only"> 관심 이슈만 보기</label><p id="watchcount" role="status"></p></section>
+${miniChart(days, b.date)}
 ${kev.length ? `<section><h2>새로 확인된 실제 악용</h2><p>최근 8일 동안 CISA 목록에 추가된 취약점입니다. 기한은 미국 연방기관 기준입니다.</p><ul class="kev">${kev.slice(0, 8).map((k) => `<li>${nvd(k.cve)} <b>${esc(k.product)}</b><span>${shortDate(k.added)} 추가 · 기한 ${shortDate(k.due)}(${dueText(k.due, b.date)})${k.ransomware ? ' · 랜섬웨어 악용' : ''}</span>${k.info ? `<span>${esc([k.info.versions, ...conditions(k.info)].filter(Boolean).join(' · '))}${k.info.advisory ? ` ${ext(k.info.advisory, '공식 권고')}` : ''}</span>` : ''}</li>`).join('')}</ul>${latest && kev.length > 8 ? `<p><a href="trends.html#kev">전체 ${kev.length}건 보기</a></p>` : ''}</section>` : ''}
 ${b.edits?.length ? `<section><h2>내용이 바뀐 기사</h2><p>브리핑에 실은 뒤 매체가 제목이나 소개문을 고친 기사입니다.</p><ul class="kev">${b.edits.slice(-8).reverse().map((e) => `<li>${ext(e.link, esc(e.title))}<span>${esc(e.source)}${e.date ? ` · ${shortDate(e.date)} 브리핑` : ''}</span>${e.was ? `<span>이전 제목: ${esc(e.was)}</span>` : `<span>이전 소개문: ${esc(clip(e.wasSummary, 120))}</span>`}</li>`).join('')}</ul></section>` : ''}
 <section class="js" hidden><details id="keys"><summary>단축키</summary><label class="check"><input type="checkbox" id="keyson"> 단축키 사용</label><dl class="keys">${[['/', '이 화면에서 찾기'], ['1 2 3', '긴급·주의·참고만 보기'], ['0', '모두 보기'], ['k', '국내 보도만'], ['h', '처리한 이슈 숨기기'], ['v', '간단히 보기'], ['t m s d', '오늘·내 점검·검색·동향으로 이동']].map(([k, v]) => `<div><dt><kbd>${k}</kbd></dt><dd>${v}</dd></div>`).join('')}</dl></details></section>
@@ -147,34 +154,6 @@ export function archivePage(days) {
 <div id="cve"></div><p id="found" role="status"></p><ol id="results" class="results"></ol><div id="kevhits"></div>
 <h2>날짜별</h2><table class="days"><thead><tr><th scope="col">날짜</th>${LEVELS.map((l) => `<th scope="col">${l}</th>`).join('')}<th scope="col">${OTHER}</th><th scope="col">가장 중요한 이슈</th></tr></thead><tbody>
 ${days.map((b) => `<tr><th scope="row"><a href="${b.date}.html">${shortDate(b.date)}</a></th>${LEVELS.map((l) => `<td>${count(b, l)}</td>`).join('')}<td>${others(b)}</td><td${b.issues[0] ? lang(b.issues[0].title) : ''}>${esc(b.issues[0]?.title ?? '')}</td></tr>`).join('')}</tbody></table>` });
-}
-
-function chart(days) {
-  const list = days.slice(0, 30).reverse();
-  if (list.length < 2) return '<p>날짜별 그래프는 이틀치 이상 쌓이면 나타납니다.</p>';
-  const [W, H, L, B] = [720, 220, 32, 24];
-  const max = Math.max(4, ...list.map((b) => count(b, '긴급') + count(b, '주의')));
-  const step = [1, 2, 5, 10, 20, 50, 100].find((s) => max / s <= 5) ?? 200;
-  const top = Math.ceil(max / step) * step;
-  const y = (v) => 8 + (H - B - 8) * (1 - v / top);
-  const slot = (W - L) / list.length, w = Math.min(24, slot * 0.7);
-  const ticks = Array.from({ length: top / step + 1 }, (_, i) => i * step);
-  const grid = ticks.map((v) => `<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" class="${v ? 'grid' : 'base'}"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`).join('');
-  // 맨 위 조각만 위쪽 모서리를 둥글게 한다.
-  const bar = (x, y1, y0, cls, round) => {
-    const h = Math.max(1, y0 - y1), r = round ? Math.min(4, h, w / 2) : 0;
-    return `<path class="${cls}" d="M${x} ${y1 + h}v${r - h}q0 ${-r} ${r} ${-r}h${w - 2 * r}q${r} 0 ${r} ${r}v${h - r}z"/>`;
-  };
-  const every = Math.ceil(list.length / 8);
-  const bars = list.map((b, n) => {
-    const [hi, mid] = [count(b, '긴급'), count(b, '주의')];
-    const x = L + slot * n + (slot - w) / 2;
-    return `<g><title>${shortDate(b.date)}: 긴급 ${hi}건, 주의 ${mid}건</title><rect x="${L + slot * n}" y="0" width="${slot}" height="${H - B}" class="hit"/>
-${hi ? bar(x, y(hi), y(0), 'c-hi', !mid) : ''}${mid ? bar(x, y(hi + mid), y(hi) - (hi ? 2 : 0), 'c-mid', true) : ''}
-${n % every === 0 ? `<text x="${x + w / 2}" y="${H - 6}" text-anchor="middle"${(n / every) % 2 ? ' class="minor"' : ''}>${Number(b.date.slice(5, 7))}/${Number(b.date.slice(8))}</text>` : ''}</g>`;
-  }).join('');
-  return `<figure><figcaption>날짜별 긴급·주의 이슈 수 <span class="key"><i class="k-hi"></i>긴급 <i class="k-mid"></i>주의</span></figcaption>
-<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="최근 ${list.length}일의 날짜별 긴급, 주의 이슈 수. 같은 수치가 검색 화면의 날짜별 표에 있습니다.">${grid}${bars}</svg></figure>`;
 }
 
 export function trendsPage(days, earlier = () => []) {
@@ -197,7 +176,7 @@ export function trendsPage(days, earlier = () => []) {
   }
   const rows = [...products].sort((a, b) => b[1].n - a[1].n || b[1].exploited - a[1].exploited).slice(0, 15);
   const range = week.length > 1 ? `${shortDate(week.at(-1).date)}~${shortDate(latest.date)}` : shortDate(latest.date);
-  return page({ title: '동향 | 보안 브리핑', current: 'trends.html', body: `<h1>동향</h1>${chart(days)}
+  return page({ title: '동향 | 보안 브리핑', current: 'trends.html', body: `<h1>동향</h1>${dailyCharts(days)}
 <h2>최근 7일 주요 이슈 <small>${range}</small></h2>${top.length ? `<div class="tools js" hidden><label><span class="vh">복사 형식</span><select id="format"><option value="rich">Teams·메일용</option><option value="slack">Slack용</option><option value="md">마크다운</option></select></label><button type="button" id="copyweek" data-title="주간 보안 이슈 ${range}">주간 보고 복사</button><span id="status" role="status"></span></div><ol class="ranked">${top.map((i) => `<li data-level="${i.level}" data-link="${esc(i.articles[0].link)}" data-todo="${esc(action(i, i.facts ?? facts(i))?.text ?? '')}"><span class="tag ${CLASS[i.level]}">${mark(i.level)}</span> <a href="${i.date}.html#i-${esc(i.id)}"${lang(i.title)}>${esc(i.title)}</a> <small>${shortDate(i.date)} · ${esc(i.category)}</small></li>`).join('')}</ol>` : '<p>긴급·주의 이슈가 없었습니다.</p>'}
 ${rows.length ? `<h2>취약점이 보도된 제품 <small>최근 30일</small></h2><table><thead><tr><th scope="col">제품</th><th scope="col">이슈</th><th scope="col">실제 악용</th><th scope="col">최근 이슈</th></tr></thead><tbody>${rows.map(([p, e]) => `<tr><th scope="row">${esc(p)}</th><td>${e.n}</td><td>${e.exploited ? '확인됨' : '-'}</td><td><a href="${e.date}.html#i-${esc(e.issue.id)}"${lang(e.issue.title)}>${esc(clip(e.issue.title, 70))}</a></td></tr>`).join('')}</tbody></table>` : ''}
 ${latest.kevRecent?.length ? `<h2 id="kev">새로 확인된 실제 악용 <small>CISA, 최근 8일</small></h2><table class="kevs"><thead><tr><th scope="col">CVE</th><th scope="col">제품</th><th scope="col">추가</th><th scope="col">조치 기한</th><th scope="col">랜섬웨어</th><th scope="col">공격 조건</th></tr></thead><tbody>${latest.kevRecent.map((k) => `<tr><th scope="row">${nvd(k.cve)}</th><td>${esc(k.product)}</td><td>${shortDate(k.added)}</td><td>${shortDate(k.due)}</td><td>${k.ransomware ? '악용' : '-'}</td><td>${esc(conditions(k.info).join(' · ') || '-')}${k.info?.advisory ? ` ${ext(k.info.advisory, '공식 권고')}` : ''}</td></tr>`).join('')}</tbody></table>` : ''}` });

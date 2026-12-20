@@ -10,6 +10,13 @@ export const kst = (t, o = { dateStyle: 'medium', timeStyle: 'short' }) => new D
 export const count = (b, level) => b.issues.filter((i) => i.level === level && i.category !== OTHER).length;
 export const others = (b) => b.issues.filter((i) => i.category === OTHER).length;
 export const summaryLine = (b) => [...LEVELS.map((l) => `${l} ${count(b, l)}`), ...(others(b) ? [`${OTHER} ${others(b)}`] : [])].join(' · ');
+// 저장할 때 화면에 필요한 값만 남긴다.
+export function pack(issues, { info, kev }) {
+  const kevOf = (c) => (kev.has(c) ? { due: kev.get(c).due, ransomware: kev.get(c).ransomware } : undefined);
+  return issues.map((i) => ({ ...i, summary: i.ai ? i.summary : i.summary.slice(0, 300),
+    info: Object.fromEntries(i.cves.map((c) => [c, { ...info.get(c), advisory: info.get(c)?.advisory ?? kev.get(c)?.advisory, kev: kevOf(c) }])),
+    articles: i.articles.map(({ source, region, kind, title, link, time, at, titleCves }) => ({ source, region, kind, title, link, time, at, titleCves })) }));
+}
 const md = (s) => s.replace(/([\\[\]*_`<>|])/g, '\\$1');
 const mdUrl = (u) => u.replace(/[()\s<>]/g, (c) => ({ '(': '%28', ')': '%29' }[c] ?? encodeURIComponent(c)));
 

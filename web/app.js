@@ -321,6 +321,32 @@ if ($('#search')) {
   run();
 }
 
+// 그래프 막대에 마우스나 초점이 오면 수치를 보여준다.
+if ($('svg a')) {
+  const tip = document.createElement('div');
+  tip.className = 'tip';
+  tip.hidden = true;
+  document.body.append(tip);
+  for (const a of $$('svg a')) {
+    a.querySelector('title')?.remove();
+    const show = () => {
+      const [day, values] = a.getAttribute('aria-label').split(': '), head = document.createElement('b');
+      head.textContent = day;
+      tip.replaceChildren(head, values);
+      tip.hidden = false;
+      const r = a.getBoundingClientRect(), half = tip.offsetWidth / 2, width = document.documentElement.clientWidth;
+      tip.style.left = `${Math.max(8, Math.min(width - 2 * half - 8, r.left + r.width / 2 - half))}px`;
+      tip.style.top = `${r.top + scrollY - tip.offsetHeight - 6}px`;
+    };
+    const hide = () => { tip.hidden = true; };
+    a.addEventListener('pointerenter', show);
+    a.addEventListener('focus', show);
+    a.addEventListener('pointerleave', hide);
+    a.addEventListener('blur', hide);
+  }
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') tip.hidden = true; });
+}
+
 // 접힌 '업계·기타' 안의 이슈로 바로 들어온 경우 펼친다.
 const reveal = () => {
   const target = document.getElementById(location.hash.slice(1));

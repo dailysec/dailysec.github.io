@@ -38,7 +38,7 @@ export async function buildSite(from, to, ref = {}) {
   const earlier = linkEarlier(days);
   const events = schedule({ today: days[0].date, eol: ref.eol, kev: ref.kev });
   const out = new Map();
-  days.forEach((b, n) => out.set(`${b.date}.html`, dayPage(b, { prev: days[n + 1]?.date, next: days[n - 1]?.date, earlier, latest: n === 0, head: n === 0 ? headline(b, events) : '' })));
+  days.forEach((b, n) => out.set(`${b.date}.html`, dayPage(b, { prev: days[n + 1]?.date, next: days[n - 1]?.date, earlier, days, latest: n === 0, head: n === 0 ? headline(b, events) : '' })));
   out.set('index.html', out.get(`${days[0].date}.html`));
   out.set('archive.html', archivePage(days));
   out.set('trends.html', trendsPage(days, earlier));
@@ -55,14 +55,16 @@ export async function buildSite(from, to, ref = {}) {
     .replace("base-uri 'none'", `base-uri ${new URL(URL_BASE).origin}`).replace('<title>', `<base href="${esc(URL_BASE)}"><title>`));
   out.set('search.json', JSON.stringify(days.flatMap((b) => b.issues.map((i) => ({ d: b.date, i: i.id, l: i.level, c: i.category, t: i.title, s: clip(i.summary, 120), v: i.cves,
     p: [...new Set(i.cves.map((c) => i.info?.[c]?.product).filter(Boolean))], o: i.sources })))));
+  // 나중에 채운 지난 날짜는 구독자에게 새 글로 보내지 않는다.
+  const live = days.filter((b) => !b.backfilledAt);
   const list = (issues) => `<ul>${issues.map((i) => `<li>[${i.level}] <a href="${esc(i.articles[0].link)}">${esc(i.title)}</a></li>`).join('')}</ul>`;
-  out.set('feed.xml', rss('보안 브리핑', 'feed.xml', days.slice(0, 30).map((b) => ({ title: `${shortDate(b.date)}: 긴급 ${count(b, '긴급')}건, 주의 ${count(b, '주의')}건`,
+  out.set('feed.xml', rss('보안 브리핑', 'feed.xml', live.slice(0, 30).map((b) => ({ title: `${shortDate(b.date)}: 긴급 ${count(b, '긴급')}건, 주의 ${count(b, '주의')}건`,
     link: `${URL_BASE}${b.date}.html`, guid: `briefing-${b.date}`, time: b.generatedAt, html: list(b.issues.filter((i) => i.level !== '참고').slice(0, 15)) }))));
-  out.set('urgent.xml', rss('보안 브리핑: 긴급', 'urgent.xml', days.slice(0, 14).flatMap((b) => b.issues.filter((i) => i.level === '긴급').map((i) => ({ title: i.title,
+  out.set('urgent.xml', rss('보안 브리핑: 긴급', 'urgent.xml', live.slice(0, 14).flatMap((b) => b.issues.filter((i) => i.level === '긴급').map((i) => ({ title: i.title,
     link: `${URL_BASE}${b.date}.html#i-${i.id}`, guid: `issue-${i.id}`, time: Math.min(b.generatedAt, i.articles[0].time),
     html: `<p>${esc(clip(i.summary))}</p><p>${esc(action(i, i.facts ?? facts(i))?.text ?? '')}</p><p>근거: ${esc(i.reasons.join(', '))}</p>` })))));
   // 골라 받는 피드. 정적 사이트라 사용자별 주소 대신 주제별·제품별로 미리 만든다.
-  const recent = days.slice(0, 30).flatMap((b) => b.issues.filter((i) => i.category !== OTHER).map((i) => ({ b, i })));
+  const recent = live.slice(0, 30).flatMap((b) => b.issues.filter((i) => i.category !== OTHER).map((i) => ({ b, i })));
   const topic = (title, file, keep) => out.set(file, rss(title, file, recent.filter(({ i }) => keep(i)).slice(0, 50).map(({ b, i }) => {
     const todo = action(i, i.facts ?? facts(i));
     return { title: `[${i.level}] ${i.title}`, link: `${URL_BASE}${b.date}.html#i-${i.id}`, guid: `issue-${i.id}`, time: Math.min(b.generatedAt, i.articles[0].time),

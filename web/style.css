@@ -1,5 +1,5 @@
-:root{color-scheme:light dark;--bg:#fff;--soft:#f3f5f6;--ink:#16232a;--sub:#55646c;--line:#d8dfe2;--link:#0a5c78;--bar:#12303a;--hi:#b3261e;--hi-bg:#fbe9e7;--mid:#7a5200;--mid-bg:#fdf0d2;--lo:#4d5b62;--lo-bg:#e9edef;--watch:#dcf0f5;--c-hi:#dc3c3d;--c-mid:#d28e05}
-@media(prefers-color-scheme:dark){:root{--bg:#12191d;--soft:#1b2429;--ink:#e7ecee;--sub:#a2b0b7;--line:#303c42;--link:#83c9e2;--bar:#0b2129;--hi:#ff9d94;--hi-bg:#46201d;--mid:#f5c766;--mid-bg:#3d300f;--lo:#b4c0c6;--lo-bg:#283339;--watch:#17333c}}
+:root{color-scheme:light dark;--bg:#fff;--soft:#f3f5f6;--ink:#16232a;--sub:#55646c;--line:#d8dfe2;--link:#0a5c78;--bar:#12303a;--hi:#b3261e;--hi-bg:#fbe9e7;--mid:#7a5200;--mid-bg:#fdf0d2;--lo:#4d5b62;--lo-bg:#e9edef;--watch:#dcf0f5;--c-hi:#dc3c3d;--c-mid:#d28e05;--c-one:#2a78d6}
+@media(prefers-color-scheme:dark){:root{--bg:#12191d;--soft:#1b2429;--ink:#e7ecee;--sub:#a2b0b7;--line:#303c42;--link:#83c9e2;--bar:#0b2129;--hi:#ff9d94;--hi-bg:#46201d;--mid:#f5c766;--mid-bg:#3d300f;--lo:#b4c0c6;--lo-bg:#283339;--watch:#17333c;--c-one:#3987e5}}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 Pretendard,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere}
@@ -105,7 +105,16 @@ svg text{font-size:12px;fill:var(--sub)}
 .grid{stroke:var(--line)}.base{stroke:var(--sub)}
 .hit{fill:transparent}
 g:hover>.hit{fill:var(--soft)}
-.c-hi{fill:var(--c-hi)}.c-mid{fill:var(--c-mid)}
+.c-hi{fill:var(--c-hi)}.c-mid{fill:var(--c-mid)}.c-one{fill:var(--c-one)}
+svg a:hover>.hit,svg a:focus-visible>.hit,.now>.hit{fill:var(--soft)}
+svg a:focus-visible{outline:2px solid var(--link)}
+.pairs{display:grid;grid-template-columns:1fr 1fr;gap:0 32px}.pairs figure{margin-top:4px}
+.narrow{display:none}
+.fine{font-size:14px;color:var(--sub)}
+.mini{margin:0 0 8px}.mini .key{margin:0}.mini svg{margin-top:6px}
+.counts td,.counts th{text-align:right;font-variant-numeric:tabular-nums}.counts th:first-child{text-align:left;white-space:nowrap}
+.tip{position:absolute;z-index:5;pointer-events:none;padding:8px 12px;border-radius:6px;background:var(--ink);color:var(--bg);font-size:14px;line-height:1.5;white-space:nowrap}
+.tip b{display:block}
 footer.wrap{margin-top:56px;padding-block:20px 40px;border-top:1px solid var(--line);color:var(--sub);font-size:14px}
 
 .level h2 i,.levels i,.tag i{font-style:normal;font-size:.75em;margin-right:5px;vertical-align:.08em}
@@ -198,7 +207,7 @@ h1{font-size:26px}
 #fold{display:block}
 .tools:has(#fold):not(.unfolded)>:not(.levels,.grow,#fold,#status){display:none}
 table{display:block;overflow-x:auto}
-svg text{font-size:22px}
+svg text{font-size:22px}svg.half text{font-size:12px}.wide{display:none}.narrow{display:block}.counts :is(th,td):is(:nth-child(4),:nth-child(5)){display:none}.pairs{grid-template-columns:1fr}
 svg .minor{display:none}
 td:last-child:not(:nth-child(2)){min-width:120px}
 :is(.incidents,.law,#tasks table),:is(.incidents,.law,#tasks table) :is(tbody,tr,th,td){display:block;border:0;padding:0;min-width:0!important}

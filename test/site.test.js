@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { XMLParser, XMLValidator } from 'fast-xml-parser';
 import { analyze } from '../src/analyze.js';
 import { schedule, slimEol, toIcs } from '../src/reference.js';
+import { parseList, zdnet } from '../src/archive.js';
 import { buildSite } from '../src/site.js';
 
 const article = (title, n) => ({ source: 'S&P', region: '국내', weight: 0, title, link: `https://x.test/${n}?a=1&b=2`, summary: '요약 <b>', titleCves: title.match(/CVE-[\d-]+/g) ?? [], cves: title.match(/CVE-[\d-]+/g) ?? [], time: Date.parse('2026-01-01T00:00:00Z') + n * 86400e3 });
@@ -35,6 +36,9 @@ test('웹사이트: 날짜 이동, 이전 보도, 검색 자료, RSS, 게시 파
       assert.ok(!/ style=| on\w+="|<취약점>|undefined|NaN/.test(read(f)), f);
     }
     assert.equal(JSON.parse(read('search.json')).length, 2);
+    // 그래프: 이슈가 없는 날도 자리를 차지하고, 막대는 그날 브리핑으로 연결된다.
+    assert.match(read('trends.html'), /<a href="2026-01-01\.html" aria-label="1월 1일[^"]*: 긴급 1건, 주의 0건"/);
+    assert.match(read('2026-01-02.html'), /aria-label="1월 2일[^"]*: 긴급 0건, 주의 0건" aria-current="date"/);
     for (const f of ['feed.xml', 'urgent.xml', 'domestic.xml', 'sector.xml', 'vulns.xml', 'feeds/microsoft.xml']) assert.equal(XMLValidator.validate(read(f)), true);
     assert.ok(!read('index.html').includes('조건에 맞는 이슈가 없습니다'));
     assert.match(read('index.html'), /긴급 취약점/);
@@ -45,6 +49,16 @@ test('웹사이트: 날짜 이동, 이전 보도, 검색 자료, RSS, 게시 파
     assert.equal(urgent.length, 2);
     assert.match(urgent[0].link, /2026-01-03\.html#i-/);
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('지난 기사 목록 읽기: 날짜, 제목, 소개문', () => {
+  const source = { name: 'A', region: '국내', weight: 0, kind: '언론' };
+  const li = (inner) => `<li class="item"><a href="/news/articleView.html?idxno=7"><img src="x"></a><h2><a href="/news/articleView.html?idxno=7">장비 취약점 &amp; CVE-2026-11111</a></h2><p class="altlist-summary">소개문</p>${inner}</li>`;
+  const [a, ...rest] = parseList(`<ul>${li('<em>12-08 19:45</em>')}${li('')}</ul>`, source, 'https://x.test/news/articleList.html', '2026');
+  assert.equal(rest.length, 0);
+  assert.deepEqual([a.title, a.summary, a.link, a.time, a.cves], ['장비 취약점 & CVE-2026-11111', '소개문', 'https://x.test/news/articleView.html?idxno=7', Date.parse('2026-12-08T19:45:00+09:00'), ['CVE-2026-11111']]);
+  const [z] = zdnet('<div class="newsPost"><a href="/view/?no=20261208120000"><h3>제목</h3> <p>글</p></a><p class="byline"><span>2026.12.08 AM 12:10</span></p>', source);
+  assert.equal(z.time, Date.parse('2026-12-08T00:10:00+09:00'));
 });
 
 test('일정: 정기 패치 날짜, 지원 종료, 조치 기한, 달력 파일', () => {

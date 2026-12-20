@@ -8,7 +8,7 @@ export const RULES = [
   ['원격 실행·인증 우회', /원격 ?코드 ?실행|remote code execution|\bRCE\b|인증 ?우회|auth(?:entication)? bypass|인증 없이/i, 3],
   ['심각도 높음', /긴급|치명적|\bcritical\b|심각한/i, 2],
   ['랜섬웨어', /랜섬웨어|ransomware/i, 2],
-  ['침해·유출', /유출|침해 ?사고|정보.{0,4}침해|침해로|해킹|\bhack(?:ed|s)?\b|breach(?:ed|es)?\b|stolen|leak(?:ed|s)?\b/i, 2],
+  ['침해·유출', /유출|침해 ?사고|정보.{0,4}침해|침해로|(?<!모의 ?)해킹|\bhack(?:ed|s)?\b|breach(?:ed|es)?\b|stolen|leak(?:ed|s)?\b/i, 2],
   ['개인정보', /개인(?:신용)?정보.*(?:유출|노출|털)|(?:유출|노출).*개인(?:신용)?정보|(?:customer|patient|personal|user) (?:data|records|information)/i, 2],
   ['금융·신분 정보', /카드번호|계좌(?:번호|정보)|사회보장번호|주민등록번호|비밀번호까지|credit card|social security number/i, 2],
   ['공급망', /공급망|supply[- ]chain/i, 2],
@@ -24,7 +24,7 @@ export const OTHER = '업계·기타';
 const ROUNDUP = /in other news|threatsday|weekly recap|week in review|more stories|주간 ?(?:정리|동향)/i;
 // 위에서부터 먼저 맞는 분류를 쓴다.
 const CATEGORIES = [
-  [OTHER, new RegExp(`${ROUNDUP.source}|침해 ?사고 대응 솔루션|혁신상품|보안 AI .*공개|빅데이터\\]|리포트\\]|기고\\]|칼럼\\]`, 'i')],
+  [OTHER, new RegExp(`${ROUNDUP.source}|침해 ?사고 대응 솔루션|혁신상품|보안 AI .*공개|빅데이터\\]|로펌ON\\]|해킹 ?(?:방어 ?)?(?:대회|시험)|\\bCTF\\b|리포트\\]|기고\\]|칼럼\\]`, 'i')],
   ['동향·수사', /가장 많(?:았|이)|껑충|폭증|급증|일상화|\d배|증가세|통계|전망|실전훈련|징역|기소|체포|검거|구속|송치|\bjailed\b|sentenced|arrest(?:s|ed)\b|extradited|indicted|pleads? guilty/i],
   ['침해사고·유출', /해킹 사고|개인정보.{0,10}유출(?!.{0,12}배)|정보 ?유출 (?:확인|사고)/],
   ['정책·규제', /안내서|가이드라인|과징금|과태료|법안|개정안|시행령|종합 ?대책|범정부|특파모/i],

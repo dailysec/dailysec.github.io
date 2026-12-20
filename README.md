@@ -23,6 +23,15 @@ npm run brief
 - 악용 취약점과 지원 종료 자료는 수집할 때 `data/reference.json`에 저장합니다. 내려받지 못하면 지난번 자료를 씁니다.
 - 신고 기한과 근거 조문은 `src/tools.js`의 `respondPage`와 `web/tools.js`의 `dues`에 있습니다. 2026년 12월 20일 현행 조문 기준이므로 법이 바뀌면 두 곳을 함께 고치고 확인한 날짜도 바꾸세요.
 
+## 지난 날짜 채우기
+
+```powershell
+node src/backfill.js --from=2026-12-01 --to=2026-12-19
+```
+
+매체의 기사 목록과 피드에서 지난 기사를 찾아 날짜별 브리핑을 만듭니다(`src/archive.js`). 실제로 운영한 날은 덮어쓰지 않고, RSS로도 보내지 않습니다.
+BleepingComputer와 Help Net Security는 지난 글의 자동 수집을 막아 피드에 남은 글만 씁니다. 웹에 올리려면 만든 파일을 `data` 브랜치의 `briefings`에 넣으세요.
+
 ## AI 한국어 요약 (선택, 유료, 기본 꺼짐)
 
 `--ai`를 붙여 실행할 때만 동작합니다: `node src/index.js --ai`. 매일 자동 실행은 AI를 쓰지 않습니다.
@@ -46,7 +55,7 @@ powershell -ExecutionPolicy Bypass -File scripts\set-api-key.ps1
 - 진행 상태, 피해 규모, 할 일 문구: `src/facts.js`
 - 제품의 한글·영문 이름과 제품별 RSS: `src/vendors.js`
 - 중요도·분류 규칙: `src/analyze.js`의 `RULES`, `THRESHOLD`, `CATEGORIES`
-- 화면: `src/pages.js`, `src/tools.js`, `web/style.css`, `web/app.js`, `web/tools.js`. 지난 브리핑도 JSON에서 다시 그리므로 함께 바뀝니다.
+- 화면: `src/pages.js`, `src/chart.js`(그래프), `src/tools.js`, `web/style.css`, `web/app.js`, `web/tools.js`. 지난 브리핑도 JSON에서 다시 그리므로 함께 바뀝니다.
 - 테스트: `npm test`
 
 ## 한계

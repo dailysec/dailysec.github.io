@@ -48,7 +48,7 @@ export function parseCve(record) {
   return out;
 }
 
-export async function fetchCveInfo(ids) {
+export async function fetchCveInfo(ids, date) {
   const list = [...new Set(ids)].slice(0, MAX);
   const info = new Map();
   if (!list.length) return { info, failed: 0 };
@@ -60,7 +60,7 @@ export async function fetchCveInfo(ids) {
       catch (e) { if (e.message !== 'HTTP 404') failed++; } // 404는 아직 공개 전인 번호다.
     }
   };
-  const epss = getJson(`https://api.first.org/data/v1/epss?cve=${list.join(',')}`).then((r) => r.data ?? [], () => { failed++; return []; });
+  const epss = getJson(`https://api.first.org/data/v1/epss?cve=${list.join(',')}${date ? `&date=${date}` : ''}`).then((r) => r.data ?? [], () => { failed++; return []; });
   await Promise.all(Array.from({ length: 6 }, worker));
   for (const { cve, epss: p } of await epss) info.set(cve, { cvss: null, product: '', ...info.get(cve), epss: Number(p) });
   return { info, failed };
