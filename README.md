@@ -89,8 +89,12 @@ Unregister-ScheduledTask -TaskName SecurityBriefing
 
 ## 클라우드 실행과 웹페이지
 
-GitHub Actions가 세 시간마다(한국 시간 01:47부터 22:47까지 하루 8번) 그날 브리핑을 갱신해 https://dailysec.github.io/ 에 게시합니다.
-GitHub 사정으로 늦어질 수 있습니다.
+GitHub Actions가 약 세 시간마다 그날 브리핑을 갱신해 https://dailysec.github.io/ 에 게시합니다.
+
+- 갱신이 끝나면 `next.yml`이 저장소 설정의 `refresh-wait` 환경(대기 180분)에서 기다렸다가 다음 갱신을 시작합니다. GitHub 예약 실행(cron)이 이 저장소에서 돌지 않아 만든 방식이고, cron은 예비로 남겨 두었습니다.
+- 간격 바꾸기: Settings → Environments → refresh-wait → Wait timer
+- 멈추기: Actions에서 "다음 갱신 예약"과 "보안 브리핑"을 Disable workflow
+- 이어지던 갱신이 끊기면 "보안 브리핑"을 한 번 실행하면 다시 이어집니다.
 
 - 구독: `feed.xml`(매일 브리핑), `urgent.xml`(긴급 이슈), `domestic.xml`(국내), `sector.xml`(금융·공공), `vulns.xml`(취약점), `feeds/제품.xml`
 - 바로 실행: 저장소의 Actions → 보안 브리핑 → Run workflow

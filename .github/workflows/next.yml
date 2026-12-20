@@ -1,0 +1,32 @@
+name: 다음 갱신 예약
+
+# GitHub의 예약 실행이 돌지 않아도 갱신이 이어지게 한다.
+# '보안 브리핑'이 끝나면 이 파일이 시작되고, refresh-wait 환경의 대기 시간(저장소 설정, 180분)이 지나면 '보안 브리핑'을 다시 시작한다.
+# 기다리는 동안에는 실행 장비를 쓰지 않는다. 멈추려면 Actions 화면에서 이 워크플로를 끈다(Disable workflow).
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+# 그사이 다른 갱신이 있었으면 앞서 걸어 둔 대기를 취소하고 새로 기다린다.
+concurrency:
+  group: next-refresh
+  cancel-in-progress: true
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: refresh-wait
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      # 대기 설정이 지워지면 쉬지 않고 되풀이하게 되므로 여기서 멈춘다.
+      - run: |
+          wait="$(gh api "repos/$GH_REPO/environments/refresh-wait" --jq '[.protection_rules[] | select(.type == "wait_timer") | .wait_timer] | max // 0')"
+          echo "대기 시간: ${wait}분"
+          if [ "$wait" -lt 3 ]; then echo "::error::refresh-wait 환경에 대기 시간이 없어 멈춥니다."; exit 1; fi
+      - run: gh workflow run daily.yml --ref main
