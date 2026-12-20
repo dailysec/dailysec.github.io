@@ -6,6 +6,7 @@ import { OTHER, createMatcher } from './analyze.js';
 import { action, facts } from './facts.js';
 import { clip, count, esc } from './render.js';
 import { schedule, toIcs } from './reference.js';
+import { reportFiles } from './report-page.js';
 import { calendarPage, headline, incidents, incidentsPage, myPage, respondPage } from './tools.js';
 import { VENDORS, slug, vendorRe } from './vendors.js';
 import { DAY, URL_BASE, aboutPage, archivePage, dayPage, dayTime, page, shortDate, trendsPage } from './pages.js';
@@ -42,6 +43,7 @@ export async function buildSite(from, to, ref = {}) {
   out.set('index.html', out.get(`${days[0].date}.html`));
   out.set('archive.html', archivePage(days));
   out.set('trends.html', trendsPage(days, earlier));
+  for (const [name, body] of reportFiles(days, earlier, ref, events)) out.set(name, body);
   out.set('about.html', aboutPage(days[0]));
   out.set('my.html', myPage(ref));
   out.set('incidents.html', incidentsPage(incidents(days, earlier)));
@@ -82,7 +84,7 @@ export async function buildSite(from, to, ref = {}) {
   out.set('.nojekyll', '');
 
   await rm(to, { recursive: true, force: true });
-  await mkdir(join(to, 'feeds'), { recursive: true });
+  for (const dir of ['feeds', 'report-data']) await mkdir(join(to, dir), { recursive: true });
   await cp(fileURLToPath(new URL('../web', import.meta.url)), to, { recursive: true });
   // 검색 화면이 CVE 기록을 같은 규칙으로 읽도록 서버 코드를 그대로 쓴다.
   await mkdir(join(to, 'lib'));

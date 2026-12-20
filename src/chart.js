@@ -16,7 +16,7 @@ function slots(days) {
   return Array.from({ length: Math.round((last - first) / DAY) + 1 }, (_, n) => { const date = iso(first + n * DAY); return { date, b: by.get(date) }; });
 }
 
-function plot(days, { series, name, size: [W, H], current, axis = true, max: fixed }) {
+export function plot(days, { series, name, size: [W, H], current, axis = true, max: fixed }) {
   const list = slots(days), L = axis ? 32 : 0, B = axis ? 24 : 4;
   const sum = (b) => series.reduce((n, s) => n + s.of(b), 0);
   const max = Math.max(4, fixed ?? 0, ...days.slice(0, SPAN).map(sum));
@@ -45,8 +45,8 @@ function plot(days, { series, name, size: [W, H], current, axis = true, max: fix
   return `<svg viewBox="0 0 ${W} ${H}" role="group" aria-label="${name}"${W > 500 ? '' : ' class="half"'}>${grid}${bars}</svg>`;
 }
 
-const LEVEL_SERIES = [{ name: '긴급', cls: 'c-hi', of: (b) => count(b, '긴급') }, { name: '주의', cls: 'c-mid', of: (b) => count(b, '주의') }];
-const KEY = '<span class="key"><i class="k-hi"></i>긴급 <i class="k-mid"></i>주의</span>';
+export const LEVEL_SERIES = [{ name: '긴급', cls: 'c-hi', of: (b) => count(b, '긴급') }, { name: '주의', cls: 'c-mid', of: (b) => count(b, '주의') }];
+export const KEY = '<span class="key"><i class="k-hi"></i>긴급 <i class="k-mid"></i>주의</span>';
 
 // 날짜별 브리핑 옆에 두는 작은 그래프.
 export function miniChart(days, current) {

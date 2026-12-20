@@ -347,6 +347,8 @@ if ($('svg a')) {
   addEventListener('keydown', (e) => { if (e.key === 'Escape') tip.hidden = true; });
 }
 
+$('#print')?.addEventListener('click', () => print());
+
 // 접힌 '업계·기타' 안의 이슈로 바로 들어온 경우 펼친다.
 const reveal = () => {
   const target = document.getElementById(location.hash.slice(1));

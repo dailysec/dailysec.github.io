@@ -36,6 +36,11 @@ jobs:
       - run: bash scripts/cloud-run.sh
         env:
           SITE_URL: ${{ steps.pages.outputs.base_url }}
+      # 리포트 PDF. 한글 글꼴이 없으면 네모로 나오고, 실패해도 브리핑은 게시한다.
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk
+        continue-on-error: true
+      - run: node src/pdf.js
+        continue-on-error: true
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site

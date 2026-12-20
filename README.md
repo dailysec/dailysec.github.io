@@ -23,6 +23,11 @@ npm run brief
 - 악용 취약점과 지원 종료 자료는 수집할 때 `data/reference.json`에 저장합니다. 내려받지 못하면 지난번 자료를 씁니다.
 - 신고 기한과 근거 조문은 `src/tools.js`의 `respondPage`와 `web/tools.js`의 `dues`에 있습니다. 2026년 12월 20일 현행 조문 기준이므로 법이 바뀌면 두 곳을 함께 고치고 확인한 날짜도 바꾸세요.
 
+## 임원 보고용 리포트
+
+`report.html`에 최근 7일, 이번 달, 지난주와 그 이전 기간의 요약이 있습니다. `src/report.js`가 집계하고 `src/report-page.js`가 화면과 CSV·JSON(`report-data/`)을 만듭니다.
+PDF는 `node src/pdf.js`가 같은 화면을 크롬으로 인쇄해 `_site`에 저장합니다. 클라우드에서는 사이트를 만든 뒤 자동으로 실행됩니다. 크롬 위치가 다르면 `CHROME_PATH`로 알려 주세요. PDF를 만들지 못하면 다운로드 버튼만 빠지고 사이트는 그대로 게시됩니다.
+
 ## 지난 날짜 채우기
 
 ```powershell

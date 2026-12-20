@@ -7,6 +7,8 @@ import { XMLParser, XMLValidator } from 'fast-xml-parser';
 import { analyze } from '../src/analyze.js';
 import { schedule, slimEol, toIcs } from '../src/reference.js';
 import { parseList, zdnet } from '../src/archive.js';
+import { atHome, company, group, periods } from '../src/report.js';
+import { csv } from '../src/report-page.js';
 import { buildSite } from '../src/site.js';
 
 const article = (title, n) => ({ source: 'S&P', region: '국내', weight: 0, title, link: `https://x.test/${n}?a=1&b=2`, summary: '요약 <b>', titleCves: title.match(/CVE-[\d-]+/g) ?? [], cves: title.match(/CVE-[\d-]+/g) ?? [], time: Date.parse('2026-01-01T00:00:00Z') + n * 86400e3 });
@@ -27,7 +29,7 @@ test('웹사이트: 날짜 이동, 이전 보도, 검색 자료, RSS, 게시 파
     await buildSite(from, to);
     const read = (f) => readFileSync(join(to, f), 'utf8');
     assert.deepEqual(readdirSync(to).sort(), ['.nojekyll', '2026-01-01.html', '2026-01-02.html', '2026-01-03.html', '404.html', 'about.html', 'app.js', 'archive.html', 'calendar.html', 'calendar.ics',
-      'domestic.xml', 'eol.json', 'feed.xml', 'feeds', 'icon.svg', 'incidents.html', 'index.html', 'kev.json', 'lib', 'manifest.webmanifest', 'my.html', 'respond.html', 'search.json', 'sector.xml', 'style.css', 'tools.js', 'trends.html', 'urgent.xml', 'vendors.js', 'vulns.xml']);
+      'domestic.xml', 'eol.json', 'feed.xml', 'feeds', 'icon.svg', 'incidents.html', 'index.html', 'kev.json', 'lib', 'manifest.webmanifest', 'my.html', 'report-2026-01.html', 'report-data', 'report.html', 'respond.html', 'search.json', 'sector.xml', 'style.css', 'tools.js', 'trends.html', 'urgent.xml', 'vendors.js', 'vulns.xml']);
     assert.match(read('index.html'), /<h1>1월 3일/);
     assert.match(read('index.html'), /이전 보도 <a href="2026-01-01\.html#i-/);
     assert.match(read('2026-01-02.html'), /2026-01-01\.html" rel="prev">.*2026-01-03\.html" rel="next"/);
@@ -36,6 +38,12 @@ test('웹사이트: 날짜 이동, 이전 보도, 검색 자료, RSS, 게시 파
       assert.ok(!/ style=| on\w+="|<취약점>|undefined|NaN/.test(read(f)), f);
     }
     assert.equal(JSON.parse(read('search.json')).length, 2);
+    // 리포트: 이틀에 걸친 같은 취약점은 한 건이고, 화면과 내려받는 자료의 숫자가 같다.
+    const report = JSON.parse(read('report-data/report.json'));
+    assert.deepEqual([report.summary['긴급 이슈'], report.issues.length, report.daily.length], [1, 1, 3]);
+    assert.match(read('report.html'), /<dt>긴급 이슈<\/dt><dd>1<small>/);
+    assert.match(read('report.html'), /class="pdf" href="report\.pdf" download="보안동향보고_2025-12-28_2026-01-03\.pdf"/);
+    assert.match(read('report-data/report-issues.csv'), /^\ufeff"중요도",/);
     // 그래프: 이슈가 없는 날도 자리를 차지하고, 막대는 그날 브리핑으로 연결된다.
     assert.match(read('trends.html'), /<a href="2026-01-01\.html" aria-label="1월 1일[^"]*: 긴급 1건, 주의 0건"/);
     assert.match(read('2026-01-02.html'), /aria-label="1월 2일[^"]*: 긴급 0건, 주의 0건" aria-current="date"/);
@@ -59,6 +67,19 @@ test('지난 기사 목록 읽기: 날짜, 제목, 소개문', () => {
   assert.deepEqual([a.title, a.summary, a.link, a.time, a.cves], ['장비 취약점 & CVE-2026-11111', '소개문', 'https://x.test/news/articleView.html?idxno=7', Date.parse('2026-12-08T19:45:00+09:00'), ['CVE-2026-11111']]);
   const [z] = zdnet('<div class="newsPost"><a href="/view/?no=20261208120000"><h3>제목</h3> <p>글</p></a><p class="byline"><span>2026.12.08 AM 12:10</span></p>', source);
   assert.equal(z.time, Date.parse('2026-12-08T00:10:00+09:00'));
+});
+
+test('리포트: 기간, 묶기, 국내외 구분, CSV', () => {
+  const days = Array.from({ length: 20 }, (_, n) => ({ date: `2026-12-${String(20 - n).padStart(2, '0')}`, issues: [] }));
+  assert.deepEqual(periods(days).map((p) => [p.key, p.from, p.to]), [['report', '2026-12-14', '2026-12-20'], ['report-2026-12', '2026-12-01', '2026-12-20'], ['report-2026-12-07', '2026-12-07', '2026-12-13'], ['report-2026-11-30', '2026-11-30', '2026-12-06']]);
+  const issue = (id, cves, score) => ({ id, title: id, cves, score, level: '긴급', category: '취약점·패치', articles: [{ title: id, time: 1 }] });
+  // 여러 취약점을 다룬 기사가 서로 다른 취약점을 한 건으로 이어 붙이지 않는다.
+  const list = group([{ date: '2026-12-02', issues: [issue('a', ['C1'], 9), issue('b', ['C2'], 8)] }, { date: '2026-12-01', issues: [issue('c', ['C1', 'C2'], 7)] }], () => []);
+  assert.deepEqual(list.map((g) => g.list.length), [2, 1]);
+  const at = (title, summary = '', region = '국내') => atHome({ i: { title, summary, articles: [{ region }] } });
+  assert.deepEqual([at('가나다몰 해킹'), at('일본 서점 해킹'), at('가나다 해킹', '미국 법인 서버가 뚫렸다.'), at('Acme breach', '', '해외')], [true, false, false, false]);
+  assert.equal(company('티머니모빌리티도 해킹…결제내역 유출'), '티머니모빌리티');
+  assert.equal(csv([['=1+1', 'a"b', -3]]), '\ufeff"\'=1+1","a""b","-3"\r\n');
 });
 
 test('일정: 정기 패치 날짜, 지원 종료, 조치 기한, 달력 파일', () => {

@@ -20,7 +20,7 @@ export const ext = (url, text, attrs = '') => (/^https?:\/\//.test(url) ? `<a hr
 const nvd = (c) => ext(`https://nvd.nist.gov/vuln/detail/${encodeURIComponent(c)}`, esc(c));
 
 export function page({ title, current, body, generatedAt, date, tools = false, connect = '' }) {
-  const nav = [['./', '오늘'], ['my.html', '내 점검'], ['incidents.html', '유출 사고'], ['calendar.html', '일정'], ['respond.html', '사고 대응'], ['trends.html', '동향'], ['archive.html', '검색'], ['about.html', '안내']]
+  const nav = [['./', '오늘'], ['my.html', '내 점검'], ['incidents.html', '유출 사고'], ['calendar.html', '일정'], ['respond.html', '사고 대응'], ['trends.html', '동향'], ['report.html', '리포트'], ['archive.html', '검색'], ['about.html', '안내']]
     .map(([href, label]) => `<a href="${href}"${current === href ? ' aria-current="page"' : ''}>${label}</a>`).join('');
   return `<!doctype html>
 <html lang="ko"${generatedAt ? ` data-generated="${generatedAt}"` : ''}${date ? ` data-date="${date}"` : ''}>
@@ -187,7 +187,7 @@ export function aboutPage(latest) {
   const points = [['CISA 악용 확인 목록(KEV)에 있음', 6], ['랜섬웨어 조직이 악용한 취약점', 2], ['CVSS 9.0 이상 / 7.0 이상', '2 / 1'], ['30일 내 악용 예측(EPSS) 50% 이상', 1],
     ['여러 매체가 보도', '최대 3'], ['KISA·보안 기업 발표', '최대 2'], ...SCALE.map(([, l, p]) => [l, p]), ...RULES.map(([l, , p]) => [`${l} 관련 표현`, p])];
   return page({ title: '안내·구독 | 보안 브리핑', current: 'about.html', body: `<h1>안내·구독</h1>
-<h2>할 수 있는 일</h2><dl><dt><a href="my.html">내 점검</a></dt><dd>쓰는 제품의 악용 취약점과 지원 종료일을 확인하고, 조치할 일에 기한과 메모를 붙입니다.</dd><dt><a href="incidents.html">유출 사고</a></dt><dd>이용 중인 서비스가 유출 사고 기사에 나왔는지 찾습니다.</dd><dt><a href="calendar.html">일정</a></dt><dd>정기 패치, 지원 종료, 조치 기한을 달력에 구독합니다.</dd><dt><a href="respond.html">사고 대응</a></dt><dd>신고 기한을 계산하고 점검표와 유출 항목별 대처법을 봅니다.</dd><dt><a href="archive.html">검색</a></dt><dd>지난 브리핑, 악용 취약점 목록, CVE 상세 정보를 찾습니다.</dd></dl>
+<h2>할 수 있는 일</h2><dl><dt><a href="my.html">내 점검</a></dt><dd>쓰는 제품의 악용 취약점과 지원 종료일을 확인하고, 조치할 일에 기한과 메모를 붙입니다.</dd><dt><a href="incidents.html">유출 사고</a></dt><dd>이용 중인 서비스가 유출 사고 기사에 나왔는지 찾습니다.</dd><dt><a href="calendar.html">일정</a></dt><dd>정기 패치, 지원 종료, 조치 기한을 달력에 구독합니다.</dd><dt><a href="respond.html">사고 대응</a></dt><dd>신고 기한을 계산하고 점검표와 유출 항목별 대처법을 봅니다.</dd><dt><a href="report.html">리포트</a></dt><dd>경영진 보고에 쓸 주간·월간 요약을 보고 PDF와 엑셀용 데이터로 받습니다.</dd><dt><a href="archive.html">검색</a></dt><dd>지난 브리핑, 악용 취약점 목록, CVE 상세 정보를 찾습니다.</dd></dl>
 <h2>구독</h2><p>RSS 주소를 RSS 리더나 업무용 메신저의 RSS 앱에 등록하면 새 소식을 받아볼 수 있습니다.</p>
 <dl><dt>매일 브리핑</dt><dd>${feed('feed.xml')}</dd><dt>긴급 이슈만</dt><dd>${feed('urgent.xml')}</dd><dt>국내 긴급·주의</dt><dd>${feed('domestic.xml')}</dd><dt>금융·공공 관련</dt><dd>${feed('sector.xml')}</dd><dt>취약점 긴급·주의</dt><dd>${feed('vulns.xml')}</dd></dl>
 <h3>제품별</h3><p>쓰고 있는 제품의 피드만 골라 등록하면 관련 이슈가 있을 때만 새 글이 올라옵니다.</p><p class="feeds">${VENDORS.map(([n, k]) => `<a href="feeds/${slug(n)}.xml">${esc(n)}${/[가-힣]/.test(k ?? '') ? ` (${esc(k)})` : ''}</a>`).join(' ')}</p>
