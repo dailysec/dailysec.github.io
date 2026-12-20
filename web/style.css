@@ -255,6 +255,8 @@ svg .val{fill:var(--ink);font-weight:600}
 .cases td small{display:inline;margin-left:8px}
 .prods :is(th,td):is(:nth-child(3),:nth-child(5)){display:none}.prods th:first-child{min-width:150px}.prods td:last-child{min-width:0}
 }
+.spread li small{white-space:nowrap}.spread{margin:8px 0}.spread>div{display:grid;grid-template-columns:200px minmax(0,1fr);gap:0 16px;padding:10px 0;border-bottom:1px solid var(--line)}.spread dt{margin:0}.spread dt small{display:block;font-weight:400;font-size:13px;color:var(--sub)}.spread dd{margin:0}.spread ul{margin:0;padding-left:18px;font-size:15px}
+@media(max-width:560px){.spread>div{grid-template-columns:minmax(0,1fr);gap:4px}}
 @page{size:A4;margin:14mm 14mm 16mm;@bottom-right{content:counter(page) " / " counter(pages);font:9pt "Noto Sans CJK KR","Malgun Gothic",sans-serif;color:#55646c}@bottom-left{content:"보안 동향 보고";font:9pt "Noto Sans CJK KR","Malgun Gothic",sans-serif;color:#55646c}}
 @media print{
 :root{--bg:#fff;--soft:#f3f5f6;--ink:#16232a;--sub:#55646c;--line:#d8dfe2;--link:#0a5c78;--c-one:#2a78d6;print-color-adjust:exact;-webkit-print-color-adjust:exact}
@@ -270,5 +272,6 @@ main:has(.report){padding:0;max-width:none}
 .wide{display:block}.narrow{display:none}
 .report table{font-size:9.5pt}.report td,.report thead th{font-size:9pt}.report .events{font-size:9.5pt}.report .events li{padding:4px 0}.report .b{font-size:8.5pt}.report :is(th,td){padding:5px 10px 5px 0}.report .check4 :is(th,td){padding-left:0}.report .check4 :is(th,td):nth-child(n+3){padding-left:8px}
 tr,figure,.kpi,.events li{break-inside:avoid}thead{display:table-header-group}
+.spread>div{grid-template-columns:150px 1fr;padding:6px 0;break-inside:avoid}.spread ul{font-size:9pt}
 .basis{font-size:9pt}.fine{font-size:9pt;margin:6px 0 0}
 }

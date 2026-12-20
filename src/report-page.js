@@ -3,6 +3,7 @@ import { CATEGORY_ORDER, OTHER } from './analyze.js';
 import { KEY, LEVEL_SERIES, plot } from './chart.js';
 import { count, esc, kst, others } from './render.js';
 import { DAY, URL_BASE, dayTime, page, shortDate } from './pages.js';
+import { spread, spreadList } from './tools.js';
 import { company, periods, shift, totals } from './report.js';
 
 const lang = (s) => (/[가-힣]/.test(s) ? '' : ' lang="en"');
@@ -42,6 +43,7 @@ function build(p, days, earlier, kev, events) {
   return { ...t, p, before: before && !before.missing ? before : null, products: byProduct(t.exploited, t.groups), homeCases: home, abroad,
     threats: t.groups.filter((g) => g.i.category !== '침해사고·유출' && g.i.level === '긴급'),
     categories: CATEGORY_ORDER.filter((c) => c !== OTHER).map((c) => [c, t.groups.filter((g) => g.i.category === c).length]),
+    spread: spread(t.cases, t.days),
     leaked: ['비밀번호', '주민등록번호', '계좌번호', '카드번호', '여권번호', '건강정보', '연락처'].map((l) => [l, t.cases.filter((e) => e.f.status !== '해커 주장' && e.leaked.includes(l)).length]).filter(([, n]) => n).sort((a, b) => b[1] - a[1]),
     events: p.live ? events.filter((e) => e.date > p.to && e.date <= shift(p.to, 35) && e.type !== 'CISA 조치 기한') : [] };
 }
@@ -53,6 +55,7 @@ function keyPoints(r) {
     r.kpi.exploited ? `실제 공격에 쓰인 것으로 새로 확인된 취약점은 <b>${r.kpi.exploited}건</b>입니다. 대상 제품: ${esc(some(r.products.map((x) => short(x.product)), 4, '개 제품'))}.` : '실제 공격에 쓰인 것으로 새로 확인된 취약점은 없습니다.',
     r.kpi.home ? `국내에서 피해가 확인된 유출 사고는 <b>${r.kpi.home}건</b>입니다.${top ? ` 규모가 공개된 것 중 가장 큰 사고: ${link(top.date, top.i, top.title)}.` : ''}` : '국내에서 피해가 확인된 유출 사고 보도는 없었습니다.',
     sensitive.length ? `국내 사고 중 <b>${sensitive.length}건</b>은 비밀번호, 주민등록번호, 계좌번호, 카드번호 가운데 하나 이상이 유출 항목에 들어 있습니다.` : '',
+    r.spread.length ? `한 업체의 해킹이 여러 고객사로 번진 사고가 이어졌습니다: <b>${esc(r.spread.map((c) => c.vendor).join(', '))}</b>.` : '',
     r.kpi.ransom ? `제목에 랜섬웨어가 나온 긴급·주의 이슈는 <b>${r.kpi.ransom}건</b>입니다.` : '',
   ].filter(Boolean);
 }
@@ -64,6 +67,7 @@ function todo(r) {
   return [
     r.products.length && ['실제 공격에 쓰인 제품을 쓰고 있는지, 패치했는지', some(r.products.map((x) => short(x.product)), 6, '개 제품')],
     r.kpi.home && ['사고가 난 회사와 거래·위탁 관계가 있는지', firms.length ? some(firms, 6, '곳') : '아래 국내 유출 사고 참고'],
+    r.spread.length && ['아래 업체를 쓰거나 업무를 맡겼는지', r.spread.map((c) => c.vendor).join(', ')],
     r.kpi.ransom && ['백업을 분리해 보관하는지, 최근에 복구를 시험했는지', `랜섬웨어 관련 이슈 ${r.kpi.ransom}건`],
     eol.length && ['지원이 끝나는 제품의 교체 계획이 있는지', some(eol.map((e) => `${e.title}(${shortDate(e.date)})`), 4, '개')],
   ].filter(Boolean);
@@ -91,6 +95,7 @@ export function reportPage(r, all) {
 ${todo(r).length ? `<section><h2>우리 회사에서 확인할 일</h2>${table('check4', ['확인할 일', '관련 내용', '담당', '결과'], todo(r).map(([a, b]) => `<tr><th scope="row">${a}</th><td>${esc(b)}</td><td></td><td></td></tr>`))}</section>` : ''}
 <section><h2>주요 위협</h2>${r.threats.length ? table('threats', ['이슈', '근거', '보도일'], r.threats.slice(0, 8).map((g) => `<tr><th scope="row">${link(g.date, g.i, g.title)}</th><td>${esc(g.why.join(' · '))}</td><td>${shortDate(g.date)}</td></tr>`)) + more(r.threats, 8, `중요도 순 8건입니다. 나머지 ${r.threats.length - 8}건은 주요 이슈 CSV에 있습니다.`) : '<p>유출 사고를 빼면 긴급 이슈가 없었습니다.</p>'}</section>
 <section><h2>국내 유출 사고</h2>${r.homeCases.length ? table('cases', ['보도일', '사고', '상태', '규모', '유출 항목'], incidentRows(r.homeCases.slice(0, 10))) + more(r.homeCases, 10, `의심·주장 단계를 포함한 ${r.homeCases.length}건 중 규모가 크거나 중요한 10건입니다. 전체는 유출 사고 CSV에 있습니다.`) : '<p>보도된 사고가 없습니다.</p>'}</section>
+${r.spread.length ? `<section><h2>여러 곳으로 번진 사고</h2><p class="fine">기사 제목과 소개문에 같은 업체 이름이 나온 사고를 자동으로 묶었습니다.</p>${spreadList(r.spread)}</section>` : ''}
 ${r.abroad.length ? `<section><h2>해외 유출 사고</h2>${table('cases', ['보도일', '사고', '상태', '규모', '유출 항목'], incidentRows(r.abroad.slice(0, 5)))}${more(r.abroad, 5, `${r.abroad.length}건 중 5건입니다.`)}</section>` : ''}
 ${r.products.length ? `<section><h2>실제 공격에 쓰인 제품</h2>${table('prods', ['제품', '취약점', '최고 CVSS', '랜섬웨어 악용', '미국 기관 조치 기한'], r.products.slice(0, 12).map((x) => `<tr><th scope="row">${esc(x.product)}</th><td>${x.ks.length}건</td><td>${x.cvss ? x.cvss.toFixed(1) : '-'}</td><td>${x.ransomware ? '확인됨' : '-'}</td><td>${shortDate(x.due)}</td></tr>`))}${more(r.products, 12, `${r.products.length}개 제품 중 12개입니다. 전체는 악용 취약점 CSV에 있습니다.`)}</section>` : ''}
 ${r.events.length ? `<section><h2>앞으로 5주 일정</h2><ul class="events">${r.events.slice(0, 8).map((e) => `<li><time datetime="${e.date}">${shortDate(e.date)}</time><div><span class="b">${e.type}</span> ${esc(e.title)}</div></li>`).join('')}</ul></section>` : ''}
@@ -112,8 +117,9 @@ function data(r) {
   const issues = r.groups.map((g) => ({ 중요도: g.i.level, 점수: g.i.score, 분류: g.i.category, 제목: g.title, 근거: g.why.join(' · '), CVE: [...new Set(g.list.flatMap((x) => x.i.cves))].join(' '), 보도일: g.date, 원문: g.i.articles[0].link, 브리핑: url(g.date, g.i) }));
   const incidents = r.cases.map((e) => ({ 구분: e.home ? '국내' : '해외', 사고: e.title, 상태: e.f.status, 규모: e.f.scale?.text ?? '', '규모(숫자)': e.f.scale?.n ?? '', '규모 근거': e.f.scale?.basis ?? '', '유출 항목': e.leaked.join(', '), '첫 보도일': e.before ?? e.since, '최근 보도일': e.date, 원문: e.i.articles[0].link, 브리핑: url(e.date, e.i) }));
   const exploited = r.exploited.map((k) => ({ CVE: k.cve, 제품: k.product, CVSS: k.info?.cvss ?? '', 추가일: k.added, '조치 기한': k.due, '랜섬웨어 악용': k.ransomware ? '예' : '' }));
+  const chain = r.spread.flatMap((c) => c.victims.map((x) => ({ 업체: c.vendor, 사고: x.title, 보도일: x.e.date, 브리핑: url(x.e.date, x.e.i) })));
   return { summary: { 기간: `${r.from} ~ ${r.to}`, '긴급 이슈': r.kpi.urgent, '새로 확인된 악용 취약점': r.kpi.exploited, '국내 유출 사고(피해 확인)': r.kpi.home, '랜섬웨어 관련': r.kpi.ransom,
-    '직전 기간': r.before && { '긴급 이슈': r.before.kpi.urgent, '새로 확인된 악용 취약점': r.before.kpi.exploited, '국내 유출 사고(피해 확인)': r.before.kpi.home, '랜섬웨어 관련': r.before.kpi.ransom } }, daily, issues, incidents, exploited };
+    '직전 기간': r.before && { '긴급 이슈': r.before.kpi.urgent, '새로 확인된 악용 취약점': r.before.kpi.exploited, '국내 유출 사고(피해 확인)': r.before.kpi.home, '랜섬웨어 관련': r.before.kpi.ransom } }, daily, issues, incidents, exploited, '번진 사고': chain };
 }
 
 // 만들 파일의 [이름, 내용] 목록.

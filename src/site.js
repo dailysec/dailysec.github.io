@@ -36,6 +36,8 @@ export async function buildSite(from, to, ref = {}) {
   const names = (await readdir(from)).filter((f) => /^\d{4}-\d\d-\d\d\.json$/.test(f)).sort().reverse();
   if (!names.length) throw new Error('게시할 브리핑이 없습니다.');
   const days = await Promise.all(names.map(async (f) => JSON.parse(await readFile(join(from, f), 'utf8'))));
+  // 읽는 규칙을 고치면 지난 브리핑에도 적용되게 다시 읽는다.
+  for (const b of days) for (const i of b.issues) i.facts = facts(i);
   const earlier = linkEarlier(days);
   const events = schedule({ today: days[0].date, eol: ref.eol, kev: ref.kev });
   const out = new Map();
@@ -46,7 +48,7 @@ export async function buildSite(from, to, ref = {}) {
   for (const [name, body] of reportFiles(days, earlier, ref, events)) out.set(name, body);
   out.set('about.html', aboutPage(days[0]));
   out.set('my.html', myPage(ref));
-  out.set('incidents.html', incidentsPage(incidents(days, earlier)));
+  out.set('incidents.html', incidentsPage(incidents(days, earlier), days));
   out.set('calendar.html', calendarPage(events, days[0].date));
   out.set('calendar.ics', toIcs(events, days[0].generatedAt));
   out.set('respond.html', respondPage());

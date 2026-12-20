@@ -1,6 +1,7 @@
 // 뉴스가 아닌 화면: 내 점검, 유출 사고, 일정, 사고 대응.
 import { OTHER } from './analyze.js';
-import { facts } from './facts.js';
+import { chains } from './chains.js';
+import { NOT_CASE, facts } from './facts.js';
 import { esc } from './render.js';
 import { DAY, dayTime, ext, page, shortDate } from './pages.js';
 
@@ -27,7 +28,7 @@ export function incidents(days, earlier) {
   const out = [];
   for (const b of days) for (const i of b.issues) {
     const f = i.facts ?? facts(i);
-    if (i.category !== '침해사고·유출' || !f.status) continue;
+    if (i.category !== '침해사고·유출' || !f.status || NOT_CASE.test(i.title)) continue;
     if (covered.has(i.id)) { const e = covered.get(i.id); e.since = b.date; for (const x of earlier(i)) covered.set(x.id, e); continue; }
     const e = { i, f, date: b.date, since: b.date, kr: i.articles.some((a) => a.region === '국내') };
     out.push(e);
@@ -37,7 +38,15 @@ export function incidents(days, earlier) {
   return out;
 }
 
-export function incidentsPage(list) {
+// 같은 업체 때문에 피해를 본 회사들. 유출 사고 화면과 리포트가 함께 쓴다.
+export const spread = (list, days) => chains(list.map((e) => ({ title: e.i.title, summary: e.i.summary, e })), days.flatMap((b) => b.issues.map((i) => i.title)));
+export function spreadList(list) {
+  const link = (x) => `<a href="${x.e.date}.html#i-${esc(x.e.i.id)}">${esc(x.title)}</a>`;
+  return `<dl class="spread">${list.map((c) => `<div><dt>${esc(c.vendor)} <small>함께 보도된 사고 ${c.victims.length}건</small></dt><dd><ul>${c.victims.map((x) => `<li>${link(x)} <small>${shortDate(x.e.date)}</small></li>`).join('')}</ul></dd></div>`).join('')}</dl>`;
+}
+
+export function incidentsPage(list, days = []) {
+  const wide = spread(list, days);
   const rows = list.map(({ i, f, date, since, kr }) => {
     const needs = f.leaked.filter((l) => GUIDE.some(([k]) => k === l));
     return `<tr data-status="${f.status}" data-text="${esc([i.title, i.summary, ...i.articles.map((a) => a.title)].join(' ').toLowerCase())}"><td>${shortDate(date)}${since !== date ? `<small>${shortDate(since)}부터</small>` : ''}</td>
@@ -48,6 +57,7 @@ export function incidentsPage(list) {
 <p>브리핑에 나온 해킹·정보 유출 사고를 모았습니다. 이용 중인 서비스가 있는지 찾아보고, 있으면 대처법을 확인하세요.</p>
 <div class="tools js" hidden><label class="grow"><span class="vh">회사나 서비스 이름</span><input id="incq" type="search" placeholder="회사나 서비스 이름" autocomplete="off"></label>
 <label>상태 <select id="incs"><option value="">전체</option><option>피해 확인</option><option>의심·조사 중</option><option>해커 주장</option></select></label><span id="status" role="status"></span></div>
+${wide.length ? `<details class="chain"><summary>한 업체에서 여러 곳으로 번진 사고 ${wide.length}건</summary><p class="fine">아래 업체를 쓰거나 업무를 맡겼다면 영향을 받았는지 확인하세요. 기사 제목과 소개문에 업체 이름이 함께 나온 사고를 자동으로 묶었습니다.</p>${spreadList(wide)}</details>` : ''}
 ${rows.length ? table(['보도일', '사고', '상태', '규모', '유출 항목', '이용자'], rows, 'incidents') : '<p>기록된 사고가 없습니다.</p>'}
 <p class="note">기사 제목과 소개문을 규칙으로 읽은 결과라 빠지거나 틀릴 수 있습니다. 여기에 없다고 유출되지 않았다는 뜻은 아닙니다. 유출 항목이 비어 있으면 기사 원문과 회사 공지를 확인하세요.</p>` });
 }

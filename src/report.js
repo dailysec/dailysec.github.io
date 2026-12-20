@@ -10,7 +10,6 @@ const korean = (s) => /[가-힣]/.test(s);
 const RANSOM = /랜섬웨어|ransomware/i;
 // 뉴스가 아니라 홍보·행사 소식. 저장된 지난 브리핑에는 다른 분류로 남아 있을 수 있다.
 const PROMO = /표창|수상\b|수상[.… ]|컨퍼런스|세미나|참가기업|모집$|해킹 ?(?:방어 ?)?(?:대회|시험)/;
-const NOT_CASE = new RegExp(`${PROMO.source}|기능 강화|기술로|공략|성과\\]|\\d+건 중|쇼크\\]|제재$`);
 const major = (i) => i.level !== '참고' && i.category !== OTHER && !PROMO.test(i.title);
 
 // 최근 7일, 달, 끝난 주(월~일) 순서. 하루뿐인 기간은 만들지 않는다.
@@ -61,7 +60,7 @@ function why({ i, list }) {
 }
 
 // 국내 매체는 해외 사고도 많이 다룬다. 제목과 첫 문장에 나온 나라로 국내 사고를 가린다.
-const ABROAD = /일본|미국|영국|호주|캐나다|중국|대만|홍콩|인도(?!네|적)|독일|프랑스|스페인|이탈리아|네덜란드|스위스|스웨덴|노르웨이|폴란드|러시아|우크라이나|이스라엘|이란|브라질|멕시코|싱가포르|베트남|태국|필리핀|인도네시아|유럽|글로벌 (?:보안|기업)|[美日英中獨佛]/;
+const ABROAD = /팬박스|부킹닷컴|깃허브|퍼플렉시티|파페치|네슬레|액센츄어|넷플릭스|도어대시|패스워드 매니저|일본|미국|영국|호주|캐나다|중국|대만|홍콩|인도(?!네|적)|독일|프랑스|스페인|이탈리아|네덜란드|스위스|스웨덴|노르웨이|폴란드|러시아|우크라이나|이스라엘|이란|브라질|멕시코|싱가포르|베트남|태국|필리핀|인도네시아|유럽|글로벌 (?:보안|기업)|[美日英中獨佛]/;
 const HOME = /국내|한국(?!고고)|개인정보보호위|개인정보위|KISA|한국인터넷진흥원|금융감독원|금감원|행안부|과기정통부|경찰청/;
 export function atHome({ i }) {
   if (!i.articles.some((a) => a.region === '국내') || i.articles.some((a) => a.region === '해외')) return false;
@@ -86,7 +85,7 @@ const quoted = (title) => [...title.matchAll(/(?<!도구 ?|웜 ?|조직 ?)[‘�
 function cases(days, earlier, from) {
   const size = (e) => (e.f.status === '해커 주장' ? 0 : e.f.scale?.n ?? 0), sure = (e) => (e.f.status === '피해 확인' ? 1 : 0);
   const out = [];
-  for (const e of incidents(days, earlier).filter((x) => !NOT_CASE.test(x.i.title)).sort((a, b) => sure(b) - sure(a) || size(b) - size(a) || byPriority(a.i, b.i))) {
+  for (const e of incidents(days, earlier).filter((x) => !PROMO.test(x.i.title)).sort((a, b) => sure(b) - sure(a) || size(b) - size(a) || byPriority(a.i, b.i))) {
     const name = company(e.i.title).toLowerCase(), before = earlier(e.i).map((x) => x.date).filter((d) => d < from).sort()[0];
     // 표기가 조금 달라도(롯데온, 롯데ON) 앞 글자와 피해 규모가 같으면 같은 사고로 본다.
     const head = clean(e.i.title).slice(0, 2), n = size(e);

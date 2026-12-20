@@ -7,6 +7,7 @@ import { XMLParser, XMLValidator } from 'fast-xml-parser';
 import { analyze } from '../src/analyze.js';
 import { schedule, slimEol, toIcs } from '../src/reference.js';
 import { parseList, zdnet } from '../src/archive.js';
+import { chains } from '../src/chains.js';
 import { atHome, company, group, periods } from '../src/report.js';
 import { csv } from '../src/report-page.js';
 import { buildSite } from '../src/site.js';
@@ -78,6 +79,9 @@ test('리포트: 기간, 묶기, 국내외 구분, CSV', () => {
   assert.deepEqual(list.map((g) => g.list.length), [2, 1]);
   const at = (title, summary = '', region = '국내') => atHome({ i: { title, summary, articles: [{ region }] } });
   assert.deepEqual([at('가나다몰 해킹'), at('일본 서점 해킹'), at('가나다 해킹', '미국 법인 서버가 뚫렸다.'), at('Acme breach', '', '해외')], [true, false, false, false]);
+  const list2 = ['크레버스, 위탁업체 메타엠 해킹으로 개인정보 유출', '그린피스도 메타엠 해킹 피해', '메타엠 해킹 추가 공지', '소개팅 앱 아만다 해킹 피해 확대', '아만다, 비회원 정보까지 유출'].map((title) => ({ title, summary: '' }));
+  const [c, ...others] = chains(list2);
+  assert.deepEqual([c.vendor, c.victims.length, c.origin.title, others.length], ['메타엠', 2, '메타엠 해킹 추가 공지', 0]);
   assert.equal(company('티머니모빌리티도 해킹…결제내역 유출'), '티머니모빌리티');
   assert.equal(csv([['=1+1', 'a"b', -3]]), '\ufeff"\'=1+1","a""b","-3"\r\n');
 });
