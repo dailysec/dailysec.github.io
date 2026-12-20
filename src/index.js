@@ -1,13 +1,15 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { collect } from './collect.js';
-import { analyze, selectNew } from './analyze.js';
-import { toHtml, toMarkdown } from './render.js';
+import { analyze, createMatcher, selectNew } from './analyze.js';
+import { fetchCveInfo } from './enrich.js';
+import { toMarkdown } from './render.js';
 
 const DAY = 86400e3;
 const at = (p) => fileURLToPath(new URL(`../${p}`, import.meta.url));
 const now = Date.now();
-const today = new Date(now + 9 * 3600e3).toISOString().slice(0, 10);
+const day = (t) => new Date(t + 9 * 3600e3).toISOString().slice(0, 10);
+const today = day(now);
 
 const arg = process.argv.find((a) => a.startsWith('--hours='));
 const hours = arg ? Number(arg.split('=')[1]) : null;
@@ -29,9 +31,14 @@ const failures = results.filter((r) => r.error).map((r) => ({ name: r.source.nam
 if (failures.length === sources.length) { console.error('모든 소스 수집에 실패해 브리핑을 만들지 않았습니다.'); process.exit(1); }
 
 const all = results.flatMap((r) => r.items);
-const kev = new Map(all.filter((i) => i.kev).map((i) => [i.cves[0], i]));
+const kevList = all.filter((i) => i.kev);
+const kev = new Map(kevList.map((i) => [i.cves[0], i]));
 const items = selectNew(all, { since, now, seen: state.seen, today });
-const briefing = { today, now, since, failures, articleCount: items.length, issues: analyze(items, kev) };
+const ctx = { kev, same: createMatcher(all.filter((i) => !i.kev || i.time > now - 30 * DAY)) };
+const { info, failed } = await fetchCveInfo(analyze(items, ctx).flatMap((i) => i.cves));
+ctx.info = info;
+if (info.size || failed) console.log(`CVE 정보: ${info.size}건 조회${failed ? `, ${failed}건 실패` : ''}`);
+const briefing = { date: today, generatedAt: now, since, failures, articleCount: items.length, issues: analyze(items, ctx) };
 
 await mkdir(at('briefings'), { recursive: true });
 await mkdir(at('data'), { recursive: true });
@@ -42,7 +49,7 @@ if (briefing.issues.length && process.argv.includes('--ai')) {
   try {
     const client = await createClient(at('data/api-key.txt'));
     if (client) {
-      const r = await summarize(briefing.issues, kev, { client, cacheFile: at('data/ai-cache.json') });
+      const r = await summarize(briefing.issues, ctx, { client, cacheFile: at('data/ai-cache.json') });
       Object.assign(briefing, { issues: r.issues, overview: r.overview, aiError: r.errors.join(', ') });
       const u = r.usage;
       console.log(u.calls ? `AI 요약: ${u.models.join(', ')}, 입력 ${u.input} / 출력 ${u.output} 토큰${u.cost === null ? '' : `, 약 $${u.cost.toFixed(3)}`}`
@@ -52,13 +59,21 @@ if (briefing.issues.length && process.argv.includes('--ai')) {
   if (briefing.aiError) console.error(`AI 요약 오류: ${briefing.aiError}`);
 }
 
+// 웹사이트는 이 JSON만으로 만든다. 화면을 바꾸면 지난 브리핑에도 적용된다.
+const kevOf = (c) => (kev.has(c) ? { due: kev.get(c).due, ransomware: kev.get(c).ransomware } : undefined);
+briefing.issues = briefing.issues.map((i) => ({ ...i, summary: i.ai ? i.summary : i.summary.slice(0, 300),
+  info: Object.fromEntries(i.cves.map((c) => [c, { ...info.get(c), kev: kevOf(c) }])),
+  articles: i.articles.map(({ source, region, title, link, time, titleCves }) => ({ source, region, title, link, time, titleCves })) }));
+briefing.sources = results.map((r) => ({ name: r.source.name, region: r.source.region, error: r.error, fresh: items.filter((i) => i.source === r.source.name).length }));
+briefing.kevRecent = kevList.filter((i) => i.time > now - 8 * DAY).sort((a, b) => b.time - a.time)
+  .map((i) => ({ cve: i.cves[0], product: i.product, added: i.added, due: i.due, ransomware: i.ransomware }));
+await writeFile(at(`briefings/${today}.json`), JSON.stringify(briefing));
 await writeFile(at(`briefings/${today}.md`), toMarkdown(briefing));
-await writeFile(at(`briefings/${today}.html`), toHtml(briefing));
 
 for (const i of items) state.seen[i.link] ??= today;
 state.runs[today] = now;
-const cutoff = new Date(now - 30 * DAY).toISOString().slice(0, 10);
+const cutoff = day(now - 30 * DAY);
 for (const key of ['seen', 'runs'])
   state[key] = Object.fromEntries(Object.entries(state[key]).filter(([k, v]) => (key === 'runs' ? k : v) >= cutoff));
 await writeFile(at('data/state.json'), JSON.stringify(state));
-console.log(`\n이슈 ${briefing.issues.length}건 / 기사 ${items.length}건 → briefings/${today}.html, briefings/${today}.md`);
+console.log(`\n이슈 ${briefing.issues.length}건 / 기사 ${items.length}건 → briefings/${today}.md`);

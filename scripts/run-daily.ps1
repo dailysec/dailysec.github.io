@@ -8,7 +8,7 @@ $log = Join-Path $logs ((Get-Date -Format 'yyyy-MM-dd') + '.log')
 $code = 1
 for ($i = 1; $i -le $Attempts; $i++) {
     # cmd redirects raw bytes, so the UTF-8 output stays intact.
-    cmd /c "(echo [%DATE% %TIME%] attempt $i & node -v & node src\index.js) >> ""$log"" 2>&1"
+    cmd /c "(echo [%DATE% %TIME%] attempt $i & node -v & node src\index.js && node src\site.js) >> ""$log"" 2>&1"
     $code = $LASTEXITCODE
     if ($code -eq 0) { break }
     if ($i -lt $Attempts) { Start-Sleep -Seconds $RetrySeconds }

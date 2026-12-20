@@ -37,7 +37,8 @@ export function parseRss(xml, source) {
   if (!channel) throw new Error('RSS 형식이 아님');
   return [channel.item ?? []].flat().map((it) => {
     const title = toText(it.title);
-    const body = toText(it.description || it['content:encoded']);
+    const body = toText(it.description || it['content:encoded'])
+      .replace(/\s*The post .{0,300}? appeared first on .{0,80}$/, '').replace(/\s*\[(?:\.\.\.|…)\]\s*$/, '…');
     const full = toText(it['content:encoded']);
     return {
       source: source.name, region: source.region, weight: source.weight, title,
@@ -45,7 +46,7 @@ export function parseRss(xml, source) {
       summary: body, titleCves: findCves(title), cves: findCves(`${title} ${body} ${full}`),
       ...parseDate(it.pubDate ?? it['dc:date']),
     };
-  }).filter((i) => i.title && /^https?:\/\//.test(i.link));
+  }).filter((i) => i.title && /^https?:\/\//.test(i.link) && !(source.skip && new RegExp(source.skip, 'i').test(i.title)));
 }
 
 export function parseKev(text, source) {
@@ -56,6 +57,7 @@ export function parseKev(text, source) {
     title: `${v.vulnerabilityName} (${v.cveID})`,
     link: `https://nvd.nist.gov/vuln/detail/${v.cveID}`,
     summary: v.shortDescription ?? '', titleCves: [v.cveID], cves: [v.cveID], kev: true,
+    product: `${v.vendorProject} ${v.product}`.replace(/^(\S+) \1\b/, '$1'), added: v.dateAdded, due: v.dueDate,
     ransomware: v.knownRansomwareCampaignUse === 'Known', ...parseDate(v.dateAdded),
   }));
 }

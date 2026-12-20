@@ -2,7 +2,8 @@ name: 보안 브리핑
 
 on:
   schedule:
-    - cron: '37 22 * * *' # 매일 07:37 (한국 시간). 정각은 GitHub 실행이 몰려 늦어지기 쉽다.
+    # 매일 07:37, 12:37, 17:37 (한국 시간). 정각은 GitHub 실행이 몰려 늦어지기 쉽다.
+    - cron: '37 3,8,22 * * *'
   workflow_dispatch:
 
 permissions: {}

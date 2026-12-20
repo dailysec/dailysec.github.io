@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseRss, parseDate, toText } from '../src/collect.js';
-import { analyze, sameIssue, selectNew } from '../src/analyze.js';
-import { toHtml, toMarkdown } from '../src/render.js';
+import { parseKev, parseRss, parseDate, toText } from '../src/collect.js';
+import { OTHER, analyze, createMatcher, selectNew } from '../src/analyze.js';
+import { parseCve } from '../src/enrich.js';
+import { toMarkdown } from '../src/render.js';
+import { dayPage } from '../src/pages.js';
 
 const src = { name: 'S', source: 'S', region: '국내', weight: 0 };
 const item = (title, extra = {}) => {
@@ -30,17 +32,26 @@ test('날짜: 한국 시간, 날짜만 있는 경우, 잘못된 값', () => {
   assert.equal(toText('a < b'), 'a < b');
 });
 
+// 단어가 얼마나 흔한지 재려면 관계없는 기사가 섞여 있어야 한다.
+const noise = Array.from({ length: 200 }, (_, n) => item(`무관${'가나다라마바사아자차'[n % 10]}${'카타파하거너더러머버'[Math.floor(n / 10) % 10]} topic${n} sample${n}`));
+const sameIssue = (a, b) => createMatcher([a, b, ...noise])(a, b);
+
 test('중복 묶기: 상투적인 권고 제목은 섞지 않는다', () => {
   assert.ok(!sameIssue(item('Node.js 제품 보안 업데이트 권고'), item('Microsoft 제품 보안 업데이트 권고')));
   assert.ok(sameIssue(item('가 CVE-2026-11111'), item('B CVE-2026-11111')));
   assert.ok(sameIssue(item('Acme Corp confirms customer records breach'), item('Acme Corp confirms breach of customer records')));
   const many = ['CVE-2026-1111', 'CVE-2026-2222', 'CVE-2026-3333'];
   assert.ok(!sameIssue(item('주간 정리', { cves: many }), item('다른 글', { cves: [many[0]] })));
+  assert.ok(!sameIssue(item('Oracle 원격 코드 실행 취약점(CVE-2026-1111) 긴급 업데이트'), item('Oracle 원격 코드 실행 취약점(CVE-2026-2222) 긴급 업데이트')));
+  assert.ok(!sameIssue(item('SAP 넷위버 최고 위험도 취약점 실제 악용…관리자 계정 탈취'), item('포티넷 포티웹 인증 우회 취약점 실제 악용…관리자 계정 생성')));
+  const same = { summary: 'Qilindra gang hit Examplecorp and 12,345 records' };
+  assert.ok(sameIssue(item('Examplecorp breached by Qilindra', same), item('이그잼플 해킹', { summary: 'Qilindra 조직이 Examplecorp 자료 12,345건을 훔쳤다' })));
+  assert.ok(!sameIssue(item('Examplecorp breached by Qilindra', same), item('Examplecorp breached by Qilindra again', { ...same, time: 10 * 86400e3 })));
 });
 
 test('중요도: 악용 확인 취약점이 맨 위', () => {
   const kev = new Map([['CVE-2026-11111', { ransomware: true }]]);
-  const r = analyze([item('보안 컨퍼런스 개최'), item('장비 취약점 CVE-2026-11111')], kev);
+  const r = analyze([item('보안 컨퍼런스 개최'), item('장비 취약점 CVE-2026-11111')], { kev });
   assert.equal(r[0].level, '긴급');
   assert.equal(r[1].level, '참고');
 });
@@ -52,15 +63,40 @@ test('선별: 지난 브리핑 기사는 제외, 같은 날 재실행은 포함'
 });
 
 test('출력: 외부 HTML을 이스케이프하고 실패를 표시', () => {
-  const b = { today: 'D', now: 2, since: 1, articleCount: 1, failures: [{ name: 'X', error: 'HTTP 500' }],
-    issues: analyze([item('<img src=x onerror=1> 랜섬웨어 유출')], new Map()) };
-  assert.ok(!toHtml(b).includes('<img'));
-  assert.match(toHtml(b), /HTTP 500/);
+  const b = { date: '2026-01-02', generatedAt: 2, since: 1, articleCount: 1, failures: [{ name: 'X', error: 'HTTP 500' }],
+    issues: analyze([item('<img src=x onerror=1> "랜섬웨어" 유출', { summary: '</p><script>alert(1)</script>' })]) };
+  const html = dayPage(b);
+  assert.ok(!/<img|<script>|onerror=1>/.test(html));
+  assert.match(html, /수집하지 못한 곳이 있습니다: X/);
   assert.match(toMarkdown(b), /수집 실패/);
 });
 
 test('중요도: 금융정보 유출은 참고로 밀리지 않는다', () => {
-  const [r] = analyze([item('쇼핑몰 해킹으로 고객 개인정보 유출…카드번호까지')], new Map());
+  const [r] = analyze([item('쇼핑몰 해킹으로 고객 개인정보 유출…카드번호까지')]);
   assert.equal(r.level, '주의');
   assert.equal(r.category, '침해사고·유출');
+});
+
+test('중요도: CVSS·EPSS 반영과 근거 표시, 업계 소식은 참고', () => {
+  const info = new Map([['CVE-2026-11111', { cvss: 9.8, epss: 0.9, product: 'Acme VPN' }]]);
+  const [r] = analyze([item('장비 취약점 CVE-2026-11111')], { info });
+  assert.deepEqual(r.reasons, ['CVSS 9.8', '악용 예측 90%']);
+  assert.equal(r.score, 3);
+  const [o] = analyze([item('보안 기업 A사, 신제품 출시', { summary: '랜섬웨어 해킹으로 개인정보 유출, 실제 공격, 제로데이, 원격 코드 실행' })]);
+  assert.equal(o.category, OTHER);
+  assert.equal(o.level, '참고');
+});
+
+test('CVE 정보: 점수와 제품명, 빈 기록', () => {
+  const rec = { containers: { cna: { affected: [{ vendor: 'Cisco', product: 'Cisco ASA' }] }, adp: [{ metrics: [{ other: {} }, { cvssV3_1: { baseScore: 9.8 } }] }] } };
+  assert.deepEqual(parseCve(rec), { cvss: 9.8, product: 'Cisco ASA' });
+  assert.deepEqual(parseCve({ containers: { cna: { affected: [{ vendor: 'n/a', product: 'n/a' }] } } }), { cvss: null, product: '' });
+  assert.deepEqual(parseCve({}), { cvss: null, product: '' });
+});
+
+test('수집: KEV 기한과 제품, 제외할 제목', () => {
+  const [k] = parseKev(JSON.stringify({ vulnerabilities: [{ cveID: 'CVE-2026-11111', vendorProject: 'Acme', product: 'Acme VPN', vulnerabilityName: 'n', shortDescription: 's', knownRansomwareCampaignUse: 'Known', dateAdded: '2026-12-18', dueDate: '2026-12-25' }] }), src);
+  assert.deepEqual([k.product, k.added, k.due, k.ransomware], ['Acme VPN', '2026-12-18', '2026-12-25', true]);
+  const xml = '<rss><channel><item><title>ISC Stormcast For Friday</title><link>https://a.test/1</link></item><item><title>Real</title><link>https://a.test/2</link></item></channel></rss>';
+  assert.deepEqual(parseRss(xml, { ...src, skip: 'stormcast' }).map((i) => i.title), ['Real']);
 });

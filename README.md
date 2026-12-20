@@ -1,13 +1,13 @@
 # 보안 데일리 브리핑
 
-국내외 보안 사이트의 공개 피드를 모아 하루치 이슈를 HTML과 Markdown으로 정리합니다. Node.js 18 이상이 필요합니다.
+국내외 보안 사이트의 공개 피드를 모아 하루치 이슈를 웹사이트와 Markdown으로 정리합니다. Node.js 18 이상이 필요합니다.
 
 ```powershell
 npm install
 npm run brief
 ```
 
-결과는 `briefings/날짜.html`, `briefings/날짜.md`에 저장됩니다.
+브리핑은 `briefings/날짜.md`와 `briefings/날짜.json`에, 웹사이트는 `_site`에 만들어집니다. `_site/index.html`을 열면 볼 수 있습니다(검색은 웹에 올린 사이트에서만 됩니다).
 
 - 기본 범위는 최근 24시간입니다. 며칠 쉬었다면 마지막 실행 이후부터, 최대 7일치를 모읍니다.
 - 범위를 직접 정하려면 `node src/index.js --hours=48`처럼 실행합니다.
@@ -33,12 +33,15 @@ powershell -ExecutionPolicy Bypass -File scripts\set-api-key.ps1
 ## 고치기
 
 - 사이트 추가·삭제: `sources.json` (RSS 주소를 넣으면 됩니다. `weight`는 중요도 가산점입니다.)
-- 중요도·분류 규칙: `src/analyze.js`의 `RULES`, `CATEGORIES`
+- 특정 제목 빼기: `sources.json`의 `skip`에 정규식으로 적습니다.
+- 중요도·분류 규칙: `src/analyze.js`의 `RULES`, `THRESHOLD`, `CATEGORIES`
+- 화면: `src/pages.js`, `web/style.css`, `web/app.js`. 지난 브리핑도 JSON에서 다시 그리므로 함께 바뀝니다.
 - 테스트: `npm test`
 
 ## 한계
 
-- 중요도는 키워드, 보도 매체 수, CISA의 악용 확인 목록(KEV)으로 매긴 점수라 틀릴 수 있습니다.
+- 중요도는 키워드, 보도 매체 수, CISA의 악용 확인 목록(KEV), CVSS(CVE.org), EPSS(FIRST)로 매긴 점수라 틀릴 수 있습니다. 점수표는 사이트의 안내 화면에 있습니다.
+- 같은 사건 묶기는 겹치는 드문 단어로 판단하므로, 한국어 기사와 영어 기사가 따로 나올 수 있습니다.
 - AI 요약은 기사 본문이 아니라 피드의 소개문을 바탕으로 하며, 틀릴 수 있습니다.
 - AI를 쓰지 않으면 소개문 앞부분이 그대로 나오고, 영문 기사는 번역되지 않습니다.
 
@@ -58,9 +61,10 @@ Unregister-ScheduledTask -TaskName SecurityBriefing
 
 ## 클라우드 실행과 웹페이지
 
-GitHub Actions가 매일 07:37(한국 시간)에 브리핑을 만들어 https://seokangsik.github.io/security-briefing/ 에 게시합니다.
+GitHub Actions가 매일 07:37, 12:37, 17:37(한국 시간)에 그날 브리핑을 갱신해 https://seokangsik.github.io/security-briefing/ 에 게시합니다.
 GitHub 사정으로 늦어질 수 있습니다.
 
+- 구독: `feed.xml`(매일 브리핑), `urgent.xml`(긴급 이슈)
 - 바로 실행: 저장소의 Actions → 보안 브리핑 → Run workflow
 - 설정: `.github/workflows/daily.yml`, 실행 순서: `scripts/cloud-run.sh`
 - 지난 브리핑(90일)과 실행 기록은 `data` 브랜치에 저장됩니다.

@@ -1,0 +1,1 @@
+{ "name": "보안 브리핑", "short_name": "보안 브리핑", "lang": "ko", "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#ffffff", "theme_color": "#12303a", "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }] }

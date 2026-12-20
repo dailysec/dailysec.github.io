@@ -8,7 +8,8 @@ import { join } from 'node:path';
 import Anthropic from '@anthropic-ai/sdk';
 import { analyze } from '../src/analyze.js';
 import { applyResult, createClient, summarize } from '../src/ai.js';
-import { toHtml, toMarkdown } from '../src/render.js';
+import { toMarkdown } from '../src/render.js';
+import { dayPage } from '../src/pages.js';
 
 const dir = mkdtempSync(join(tmpdir(), 'secbrief-'));
 const issue = (title, extra = {}) => {
@@ -17,7 +18,7 @@ const issue = (title, extra = {}) => {
     summary: 'body', titleCves: cves, cves, time: 1000, ...extra };
 };
 const issues = () => ['Acronis plugin exploited in the wild', 'Two bugs in backup tool', 'Conference news']
-  .flatMap((t) => analyze([issue(t)], new Map()));
+  .flatMap((t) => analyze([issue(t)], {}));
 const row = (id, same_as = null) => ({ id, title: `제목${id}`, summary: `요약${id}`, same_as });
 const message = (data, extra = {}) => ({ id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-opus-5-5',
   content: [{ type: 'text', text: JSON.stringify(data) }], stop_reason: 'end_turn', stop_details: null,
@@ -33,7 +34,7 @@ const server = createServer((req, res) => {
 });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const client = new Anthropic({ apiKey: 'test', baseURL: `http://127.0.0.1:${server.address().port}`, maxRetries: 0 });
-const run = (name) => summarize(issues(), new Map(), { client, cacheFile: join(dir, name) });
+const run = (name) => summarize(issues(), {}, { client, cacheFile: join(dir, name) });
 
 await test('정상 응답: 번역, 병합, 비용, 캐시 재사용', async () => {
   reply = { json: message({ overview: '총평', issues: [row(0), row(1, 0), row(2)] }) };
@@ -68,16 +69,16 @@ await test('실패: 원래 이슈를 유지하고 이유를 남기며 캐시하�
 });
 
 await test('잘못된 병합 지시: 없는 id, 순환, 서로 다른 CVE', () => {
-  const list = [...issues(), ...['A CVE-2026-11111', 'B CVE-2026-22222'].flatMap((t) => analyze([issue(t)], new Map()))];
-  const r = applyResult(list, { issues: [row(0, 1), row(1, 0), row(2, 99), row(3, 4), row(4), row(77)] }, new Map());
+  const list = [...issues(), ...['A CVE-2026-11111', 'B CVE-2026-22222'].flatMap((t) => analyze([issue(t)], {}))];
+  const r = applyResult(list, { issues: [row(0, 1), row(1, 0), row(2, 99), row(3, 4), row(4), row(77)] }, {});
   assert.equal(r.length, 4);
   assert.equal(r.flatMap((i) => i.articles).length, 5);
 });
 
 await test('출력: AI 문장을 이스케이프하고 오류를 표시', () => {
-  const [i] = applyResult(issues().slice(0, 1), { issues: [{ id: 0, title: '<b>x', summary: '<script>y', same_as: null }] }, new Map());
-  const b = { today: 'D', now: 2, since: 1, articleCount: 1, failures: [], issues: [i], overview: '<i>z', aiError: '<u>e' };
-  assert.doesNotMatch(toHtml(b), /<script>|<b>x|<i>z|<u>e/);
+  const [i] = applyResult(issues().slice(0, 1), { issues: [{ id: 0, title: '<b>x', summary: '<script>y', same_as: null }] }, {});
+  const b = { date: '2026-01-02', generatedAt: 2, since: 1, articleCount: 1, failures: [], issues: [i], overview: '<i>z', aiError: '<u>e' };
+  assert.doesNotMatch(dayPage(b), /<script>|<b>x|<i>z|<u>e/);
   assert.match(toMarkdown(b), /한눈에 보기/);
 });
 

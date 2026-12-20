@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import Anthropic from '@anthropic-ai/sdk';
-import { assess } from './analyze.js';
+import { assess, byPriority } from './analyze.js';
 
 export const MODEL = 'claude-opus-5-5';
 const PRICE = { input: 4, output: 20 }; // MODEL의 100만 토큰당 달러
@@ -80,7 +80,7 @@ export function explain(e) {
 }
 
 // AI가 쓴 문장을 입히고 같은 사건을 합친다. 긴급도는 AI에 맡기지 않고 기존 규칙으로 다시 계산한다.
-export function applyResult(issues, data, kev) {
+export function applyResult(issues, data, ctx = {}) {
   const byId = new Map();
   for (const r of data.issues) if (issues[r.id] && !byId.has(r.id)) byId.set(r.id, r);
   const conflict = (a, b) => a.cves.length && b.cves.length && !a.cves.some((c) => b.cves.includes(c));
@@ -94,14 +94,14 @@ export function applyResult(issues, data, kev) {
     groups[drop] = [];
   }
   return groups.filter((g) => g.length).map((g) => {
-    const base = g.length === 1 ? issues[g[0]] : assess(g.flatMap((i) => issues[i].articles), kev);
+    const base = g.length === 1 ? issues[g[0]] : assess(g.flatMap((i) => issues[i].articles), ctx);
     const text = byId.get(g[0]);
     return text?.title.trim() && text.summary.trim()
       ? { ...base, title: text.title.trim(), summary: text.summary.trim(), ai: true } : base;
   });
 }
 
-export async function summarize(issues, kev, { client, cacheFile }) {
+export async function summarize(issues, ctx, { client, cacheFile }) {
   const target = issues.slice(0, MAX_ISSUES);
   const batches = [];
   for (let i = 0; i < target.length; i += BATCH) batches.push(target.slice(i, i + BATCH));
@@ -120,7 +120,7 @@ export async function summarize(issues, kev, { client, cacheFile }) {
       data = r.data;
       usage.calls++; usage.input += r.input; usage.output += r.output; usage.models.add(r.model);
     }
-    const merged = applyResult(batch, data, kev);
+    const merged = applyResult(batch, data, ctx);
     nextCache[key] = data;
     return { merged, overview: data.overview.trim() };
   }));
@@ -128,7 +128,7 @@ export async function summarize(issues, kev, { client, cacheFile }) {
   if (Object.keys(nextCache).length) await writeFile(cacheFile, JSON.stringify(nextCache));
   const errors = settled.filter((s) => s.status === 'rejected').map((s) => explain(s.reason));
   const result = settled.flatMap((s, i) => (s.status === 'fulfilled' ? s.value.merged : batches[i])).concat(issues.slice(MAX_ISSUES));
-  result.sort((a, b) => b.score - a.score || b.articles[0].time - a.articles[0].time);
+  result.sort(byPriority);
   // 첫 묶음이 점수가 가장 높은 이슈들이므로 총평은 거기서 가져온다.
   return { issues: result, overview: settled[0]?.value?.overview ?? '', errors: [...new Set(errors)],
     usage: { ...usage, models: [...usage.models],

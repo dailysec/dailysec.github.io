@@ -20,6 +20,7 @@ fi
 mkdir -p data briefings _data/briefings
 if [ -f _data/state.json ]; then cp _data/state.json data/; fi
 cp -r _data/briefings/. briefings/
+rm -f briefings/*.html # 예전 저장 형식
 
 node src/index.js
 
