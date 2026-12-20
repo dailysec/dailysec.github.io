@@ -8,6 +8,7 @@ import { gist } from './gist.js';
 import { clip, count, esc } from './render.js';
 import { schedule, toIcs } from './reference.js';
 import { productFiles } from './products.js';
+import { caseFiles } from './case-pages.js';
 import { cases } from './report.js';
 import { reportFiles } from './report-page.js';
 import { calendarPage, headline, incidents, incidentsPage, myPage, respondPage, spread } from './tools.js';
@@ -52,7 +53,9 @@ export async function buildSite(from, to, ref = {}) {
   for (const [name, body] of productFiles(days, ref)) out.set(name, body);
   out.set('about.html', aboutPage(days[0]));
   out.set('my.html', myPage(ref));
-  out.set('incidents.html', incidentsPage(cases(days, earlier), spread(incidents(days, earlier), days)));
+  const all = cases(days, earlier);
+  for (const [name, body] of caseFiles(all)) out.set(name, body);
+  out.set('incidents.html', incidentsPage(all, spread(incidents(days, earlier), days)));
   out.set('calendar.html', calendarPage(events, days[0].date));
   out.set('calendar.ics', toIcs(events, days[0].generatedAt));
   out.set('respond.html', respondPage());

@@ -1,5 +1,6 @@
 // 뉴스가 아닌 화면: 내 점검, 유출 사고, 일정, 사고 대응.
 import { OTHER } from './analyze.js';
+import { caseFile } from './case-pages.js';
 import { chains } from './chains.js';
 import { NOT_CASE, facts } from './facts.js';
 import { INDUSTRIES } from './industry.js';
@@ -30,8 +31,8 @@ export function incidents(days, earlier) {
   for (const b of days) for (const i of b.issues) {
     const f = i.facts ?? facts(i);
     if (i.category !== '침해사고·유출' || !f.status || NOT_CASE.test(i.title)) continue;
-    if (covered.has(i.id)) { const e = covered.get(i.id); e.since = b.date; for (const x of earlier(i)) covered.set(x.id, e); continue; }
-    const e = { i, f, date: b.date, since: b.date, kr: i.articles.some((a) => a.region === '국내') };
+    if (covered.has(i.id)) { const e = covered.get(i.id); e.since = b.date; e.seen.push({ i, date: b.date }); for (const x of earlier(i)) covered.set(x.id, e); continue; }
+    const e = { i, f, date: b.date, since: b.date, seen: [{ i, date: b.date }], kr: i.articles.some((a) => a.region === '국내') };
     out.push(e);
     covered.set(i.id, e);
     for (const x of earlier(i)) covered.set(x.id, e);
@@ -54,7 +55,7 @@ export function incidentsPage(list, wide = []) {
     const follow = [...more].sort((a, b) => b.date.localeCompare(a.date));
     const needs = leaked.filter((l) => GUIDE.some(([k]) => k === l));
     return `<tr data-status="${f.status}" data-home="${e.home ? 1 : 0}" data-ind="${e.home ? e.industry : ''}" data-text="${esc([e, ...more].flatMap((x) => [x.i.title, x.i.summary, ...x.i.articles.map((a) => a.title)]).join(' ').toLowerCase())}"><td>${shortDate(date)}${since !== date ? `<small>${shortDate(since)}부터</small>` : ''}</td>
-<th scope="row"${lang(i.title)}><a href="${e.date}.html#i-${esc(i.id)}">${esc(i.title)}</a>${follow.length ? `<details><summary>이어진 소식 ${follow.length}건</summary><ul>${follow.map((x) => `<li><a href="${x.date}.html#i-${esc(x.i.id)}"${lang(x.i.title)}>${esc(x.i.title)}</a> <small>${shortDate(x.date)}</small></li>`).join('')}</ul></details>` : ''}</th><td>${f.status}${f.flags.length ? `<small>${f.flags.join(', ')}</small>` : ''}</td><td>${f.scale ? `${esc(f.scale.text)}<small>${f.scale.basis}</small>` : '-'}</td>
+<th scope="row"${lang(i.title)}><a href="${e.date}.html#i-${esc(i.id)}">${esc(i.title)}</a>${follow.length ? `<details><summary>이어진 소식 ${follow.length}건</summary><ul>${follow.map((x) => `<li><a href="${x.date}.html#i-${esc(x.i.id)}"${lang(x.i.title)}>${esc(x.i.title)}</a> <small>${shortDate(x.date)}</small></li>`).join('')}</ul></details>` : ''}${caseFile(e) ? `<a class="course" href="${caseFile(e)}">보도 경과 보기</a>` : ''}</th><td>${f.status}${f.flags.length ? `<small>${f.flags.join(', ')}</small>` : ''}</td><td>${f.scale ? `${esc(f.scale.text)}<small>${f.scale.basis}</small>` : '-'}</td>
 <td>${leaked.join(', ') || '-'}</td><td><a href="respond.html?leak=${encodeURIComponent(needs.join(','))}#me">대처법</a></td></tr>`;
   });
   return page({ title: '유출 사고 | 보안 브리핑', current: 'incidents.html', tools: true, body: `<h1>유출 사고 현황</h1>

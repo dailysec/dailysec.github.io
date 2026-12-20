@@ -115,6 +115,8 @@ test('사실 추출: 상태, 규모와 기준, 부정문, 잘린 문장', () => 
   const b = f('다크웹에 해커 “파일 20만여 개 보유” 주장', 'A사 정보 유출 자료라고 했다.');
   assert.ok(!b.reasons.some((x) => x.startsWith('피해 ')));
   assert.equal(f('B사 서버 해킹 의심…개인정보 유출 가능성', '조사에 착수했다. 규모는 확인되지 않았다.').facts.status, '의심·조사 중');
+  assert.equal(f('가나증권·다라증권 해킹…각각 2859명·1727명 개인정보 유출 확인').facts.scale, null);
+  assert.equal(f('가나페이 개인정보 유출', '유출 규모는 결제내역 6만2659개, 가맹점 정보 141건 등이다.').facts.scale.text, '6만 2,659개');
   assert.equal(f('주정부, 개인정보 노출 인정', '주민 500만여명에게 개인정보 노출 사고를 알렸다.').facts.scale, null);
   assert.deepEqual(f('C사 개인정보 유출', '이메일이 유출됐다. 카드번호는 유출되지 않았다. 비밀번호는 유출').facts.leaked, ['연락처']);
   assert.equal(f('Acme breach impacts up to 2.24 million accounts').facts.scale.text, '최대 224만 계정');

@@ -13,6 +13,7 @@ import { gist } from '../src/gist.js';
 import { incidentsPage } from '../src/tools.js';
 import { atHome, cases, company, group, periods } from '../src/report.js';
 import { csv } from '../src/report-page.js';
+import { caseFiles, timeline } from '../src/case-pages.js';
 import { productFiles } from '../src/products.js';
 import { label, productsOf } from '../src/vendors.js';
 import { buildSite } from '../src/site.js';
@@ -173,4 +174,16 @@ test('제품별 페이지: 이슈, 악용 취약점, 지원 종료일을 모으�
   assert.equal(label(['fortinet', '포티넷']), '포티넷(Fortinet)');
   const of = (title) => productsOf({ articles: [{ title }], cves: [] }).map((n) => n[0]);
   assert.deepEqual([of('Cisco IOS and IOS XE 취약점'), of('iOS 27 업데이트'), of('가나다 해킹')], [['cisco'], ['apple'], []]);
+});
+
+test('사고 경과: 오래된 보도부터 늘어놓고 규모가 다르면 알리며, 보도가 하나뿐이면 만들지 않는다', () => {
+  const issue = (id, title, n) => ({ id, title, summary: '', cves: [], exploited: [], reasons: [], category: '침해사고·유출', articles: [{ title, source: '매체', link: 'https://x.test/' + id, time: n }], facts: { status: '피해 확인', flags: [], leaked: ['연락처'], scale: { text: n + '만 명', basis: '회사 발표', n: n * 1e4 } } });
+  const make = (i, date) => ({ i, date, since: date, f: i.facts, title: i.title, leaked: ['연락처'], home: true, industry: '유통', seen: [{ i, date }], more: [] });
+  const e = make(issue('b', '가나몰 <해킹> 20만 명', 20), '2026-12-20');
+  e.more.push(make(issue('a', '가나몰 해킹 10만 명', 10), '2026-12-18'));
+  assert.deepEqual(timeline(e).map((x) => x.i.id), ['a', 'b']);
+  const [[name, html], ...rest] = caseFiles([e, make(issue('c', '다라사 해킹', 1), '2026-12-19')]);
+  assert.deepEqual([name, rest.length], ['case-a.html', 0]);
+  assert.match(html, /규모가 다릅니다: 10만 명, 20만 명/);
+  assert.ok(!html.includes('<해킹>') && !/ style=|undefined|NaN/.test(html));
 });

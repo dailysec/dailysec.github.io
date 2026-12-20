@@ -32,7 +32,7 @@ export function koreanNumber(s) {
   return Number.isFinite(n) ? Math.round(n) : null;
 }
 
-const KO = /(최대|최소|약|총)?\s?((?:[\d,.]+억)?\s?(?:[\d,.]+만)?\s?(?:\d[\d,]*천?)?)\s?여?\s?(명|건|개 계정|개(?=\s?(?:보유|파일|문서|유출)))/g;
+const KO = /(최대|최소|약|총)?\s?((?:[\d,.]+억)?\s?(?:[\d,.]+만)?\s?(?:\d[\d,]*천?)?)\s?여?\s?(명|건|개 계정|(?<=(?:내역|정보|데이터) ?[\d,만천억 ]{3,14})개|개(?=\s?(?:보유|파일|문서|유출)))/g;
 const EN = /(up to|at least|approximately|about|over|more than|nearly)?\s?(\d[\d,.]*)\s?(million|billion|k\b)?\s+(?:[a-z]+\s){0,2}?(people|users|customers|patients|individuals|accounts|records|employees|members)\b/gi;
 const QUAL = { 약: '약', about: '약', approximately: '약', nearly: '약', 최대: '최대', 'up to': '최대', 최소: '최소', 'at least': '최소', 'over': '최소', 'more than': '최소' };
 const UNIT = { accounts: '계정', records: '건', '개 계정': '계정' };
@@ -90,7 +90,9 @@ export function facts(issue) {
     if (DOWN.test(text)) out.flags.push('서비스 중단');
 
     const inTitle = titles.filter((t) => LEAK.test(t) || /해킹|hack/i.test(t)).flatMap(amounts).sort((a, b) => b.n - a.n);
-    const found = inTitle.length ? inTitle : lead.filter((s) => LEAK.test(s)).flatMap(amounts);
+    // '두 회사에서 각각 2859명·1727명'은 어느 회사의 숫자인지 알 수 없다.
+    const several = titles.some((t) => /각각 ?[\d,.]+[만천억]* ?[명건]/.test(t));
+    const found = several ? [] : inTitle.length ? inTitle : lead.filter((s) => LEAK.test(s)).flatMap(amounts);
     if (found.length) {
       const [a] = found;
       const basis = out.status === '해커 주장' ? '해커 주장' : out.status === '의심·조사 중' ? '조사 중' : out.status === '피해 확인' ? '발표 기준' : '보도 기준';

@@ -89,6 +89,9 @@ td{font-variant-numeric:tabular-nums}
 .results{list-style:none;padding:0}
 .results li{padding:12px 0;border-bottom:1px solid var(--line)}
 .results p{margin:2px 0 0;font-size:14px;color:var(--sub)}
+.course{display:table;margin-top:4px;font-size:14px;font-weight:400}
+.facts div{display:flex;gap:12px;padding:6px 0;border-bottom:1px solid var(--line)}.facts dt{margin:0;flex:0 0 80px;color:var(--sub)}.facts dd{margin:0}
+.timeline{padding:0}.timeline small{display:block}
 .crumb{margin:18px 0 -14px;font-size:14px}.plist{list-style:none;padding:0}.plist li{padding:8px 0;border-bottom:1px solid var(--line)}.plist small{display:block}
 .prods td:nth-child(5){min-width:200px}
 .ranked{padding-left:28px}
