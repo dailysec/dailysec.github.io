@@ -32,6 +32,10 @@ export function parseDate(raw) {
 
 export const findCves = (s) => [...new Set((s.match(/CVE-\d{4}-\d{4,}/gi) ?? []).map((c) => c.toUpperCase()))];
 
+// 종합지에서 보안 기사를 고르는 말. 제목만 본다.
+const SECURITY = /해킹|해커|침해 ?사고|정보.{0,10}유출|유출.{0,8}정보|개인정보|랜섬웨어|악성코드|취약점|피싱|스미싱|사이버 ?(?:공격|보안|위협|침해|안보|범죄)|제로데이|디도스|정보보호|보안 ?(?:사고|점검|위협|패치|업데이트|관제|구멍)|백도어|스파이웨어|다크웹/;
+export const wanted = (source, i) => !(source.skip && new RegExp(source.skip, 'i').test(i.title)) && !(source.only && !SECURITY.test(i.title));
+
 export function parseRss(xml, source) {
   const channel = parser.parse(xml)?.rss?.channel;
   if (!channel) throw new Error('RSS 형식이 아님');
@@ -42,7 +46,7 @@ export function parseRss(xml, source) {
     const full = toText(it['content:encoded']);
     return {
       source: source.name, region: source.region, weight: source.weight, title,
-      link: decode(String(it.link ?? '')).trim(),
+      link: decode(String(it.link ?? '')).trim().replace(/\?section=[\w/-]+$/, ''),
       summary: body, kind: source.kind, titleCves: findCves(title), cves: findCves(`${title} ${body} ${full}`),
       ...parseDate(it.pubDate ?? it['dc:date']),
     };
@@ -84,11 +88,14 @@ async function download(url) {
 export async function collect(sources) {
   return Promise.all(sources.map(async (source) => {
     try {
-      const text = await download(source.url);
-      const all = source.type === 'kev' ? parseKev(text, source) : parseRss(text, source);
+      const read = async (url) => { const text = await download(url); return source.type === 'kev' ? parseKev(text, source) : parseRss(text, source); };
+      // 면별 피드가 여러 개인 매체는 일부만 열려도 받은 것으로 쓴다. 같은 기사가 여러 면에 실리기도 한다.
+      const got = await Promise.allSettled([source.url, ...(source.also ?? [])].map(read));
+      if (got.every((r) => r.status === 'rejected')) throw got[0].reason;
+      const all = [...new Map(got.flatMap((r) => r.value ?? []).map((i) => [i.kev ? i.cves[0] : i.link, i])).values()];
       if (!all.length) throw new Error('기사가 0건 (피드 구조 변경 가능성)');
       // 종합지는 보안 기사만 고른다. 고른 기사가 없는 것은 정상이다.
-      const items = source.only ? all.filter((i) => new RegExp(source.only, 'i').test(i.title)) : all;
+      const items = all.filter((i) => wanted(source, i));
       return { source, items, latest: Math.max(0, ...all.map((i) => i.time ?? 0)) || null };
     } catch (e) {
       return { source, items: [], error: e.message };

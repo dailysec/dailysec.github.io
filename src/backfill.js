@@ -4,7 +4,7 @@ import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { analyze, createMatcher, relate } from './analyze.js';
 import { ARCHIVES } from './archive.js';
-import { collect } from './collect.js';
+import { collect, wanted } from './collect.js';
 import { fetchCveInfo } from './enrich.js';
 import { pack, toMarkdown } from './render.js';
 
@@ -36,7 +36,7 @@ await Promise.all(feeds.map(async ({ source, items, error }) => {
     } catch (e) { note = `지난 목록 실패: ${e.message}`; }
   } else if (error) note = `실패: ${error}`;
   const keep = [...new Map([...found, ...items].map((i) => [i.link, i])).values()]
-    .filter((i) => i.time && !(source.skip && new RegExp(source.skip, 'i').test(i.title)) && !(source.only && !new RegExp(source.only, 'i').test(i.title)));
+    .filter((i) => i.time && wanted(source, i));
   coverage.set(source.name, since);
   all.push(...keep);
   console.log(`${source.name}: ${keep.filter((i) => i.time >= start && iso(i.time) <= to).length}건${note ? ` (${note})` : ''}`);

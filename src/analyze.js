@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto';
-import { DENY, facts, sentences } from './facts.js';
+import { DENY, NOT_CASE, facts, sentences } from './facts.js';
+import { VENDORS, vendorRe } from './vendors.js';
 
 // [이름, 정규식, 점수]. 제목에 있으면 그대로, 소개문에만 있으면 절반. 이름은 화면의 '근거'에 그대로 나온다.
 export const RULES = [
   ['제로데이', /제로데이|zero[- ]?days?\b|0-day/i, 4],
-  ['실제 공격 보도', /실제 ?(?:공격|악용)|악용 ?(?:확인|정황|중|시도)|(?:actively|being|already) exploited|exploited in|exploit\w*.{0,40}in the wild|(?:targeted|abused|used) in (?:\w+ )?attacks|under (?:active )?attack|(?:hackers?|attackers?|worm) exploits?/i, 4],
+  ['실제 공격 보도', /실제 ?(?:공격|악용)|악용 ?(?:확인|정황|중|시도)|(?:actively|being|already) exploited|exploited in|exploit\w*.{0,40}in the wild|(?:targeted|abused|used) in (?:\w+ )?attacks|under (?:active )?attack|(?:hackers?|attackers?|worm|agent) (?:actively )?exploits?\b|취약점(?:을)? 악용해|(?:해킹|공격)에 악용된|active exploitation|exploitation of .{3,50}(?:surges|continues|grows)|(?:vulnerability|flaw|bug) exploited|exploited (?:\S+ ){0,4}(?:flaws?|bugs?|vulnerabilit)|(?:is|are) exploiting \w/i, 4],
   ['원격 실행·인증 우회', /원격 ?코드 ?실행|remote code execution|\bRCE\b|인증 ?우회|auth(?:entication)? bypass|인증 없이/i, 3],
   ['심각도 높음', /긴급|치명적|\bcritical\b|심각한/i, 2],
   ['랜섬웨어', /랜섬웨어|ransomware/i, 2],
@@ -16,16 +17,18 @@ export const RULES = [
 ];
 // 피해 규모 점수. 읽어 낸 숫자가 해커의 주장이면 더하지 않는다.
 export const SCALE = [[1e6, '피해 100만 이상', 3], [1e5, '피해 10만 이상', 2], [1e4, '피해 1만 이상', 1]];
+// 국내에서 개인정보가 새어 나간 것이 확인된 사고. 독자가 직접 조치해야 하므로 참고에 두지 않고 주의까지만 올린다.
+export const CONFIRMED = 1;
 export const THRESHOLD = { 긴급: 8, 주의: 4 };
 
 const VULN = /취약점|결함|악용|보안 업데이트|패치|CVE-|vulnerabilit|\bflaws?\b|\bpatch|zero[- ]?day|exploit|\bRCE\b|privilege escalation/i;
 export const OTHER = '업계·기타';
 // 여러 사건을 한 글에 모은 기사. 다른 기사와 묶으면 관계없는 사건까지 섞인다.
-const ROUNDUP = /in other news|threatsday|weekly recap|week in review|more stories|주간 ?(?:정리|동향)/i;
+const ROUNDUP = /in other news|threatsday|weekly recap|\brecap:|threat intelligence report|week in review|more stories|주간 ?(?:정리|동향)/i;
 // 위에서부터 먼저 맞는 분류를 쓴다.
 const CATEGORIES = [
-  [OTHER, new RegExp(`${ROUNDUP.source}|침해 ?사고 대응 솔루션|혁신상품|보안 AI .*공개|빅데이터\\]|로펌ON\\]|해킹 ?(?:방어 ?)?(?:대회|시험)|\\bCTF\\b|리포트\\]|기고\\]|칼럼\\]`, 'i')],
-  ['동향·수사', /가장 많(?:았|이)|껑충|폭증|급증|일상화|\d배|증가세|통계|전망|실전훈련|징역|기소|체포|검거|구속|송치|\bjailed\b|sentenced|arrest(?:s|ed)\b|extradited|indicted|pleads? guilty/i],
+  [OTHER, new RegExp(`${ROUNDUP.source}|침해 ?사고 대응 솔루션|혁신상품|보안 AI .*공개|빅데이터\\]|로펌ON\\]|해킹 ?(?:방어 ?)?(?:대회|시험)|\\bCTF\\b|리포트\\]|기고\\]|칼럼\\]|취재\\.txt\\]|장관상|장관 표창|수출의 탑|대상 수상|업무협약|\\bMOU\\b|(?:플랫폼|솔루션|제품|v\\d).{0,14}출시|코스닥 상장(?:[.,…]|$)|(?:세미나|설명회|학술대회|컨퍼런스).{0,4} ?(?:개최|성료)|매출 \\d|기업용 스마트 로봇|분쟁조정위원장`, 'i')],
+  ['동향·수사', /^(?!.*(?:결함|흔적|침투 정황)).*(?:가장 많(?:았|이)|껑충|폭증|급증|일상화|\d배|증가세|통계|전망|실전훈련|징역|기소|체포|검거|구속|송치|\bjailed\b|sentenced|arrest(?:s|ed)\b|extradited|indicted|pleads? guilty|\bcharged\b|takedown|합동 (?:단속|수사)|제재$)/i],
   ['침해사고·유출', /해킹 사고|개인정보.{0,10}유출(?!.{0,12}배)|정보 ?유출 (?:확인|사고)/],
   ['침해사고·유출', /(?:서버|시스템|기능|망).{0,10}침입(?! ?(?:탐지|방지|차단))|무단 ?(?:접근|접속).{0,6}(?:확인|발견|정황)|공격받아/],
   ['정책·규제', /안내서|가이드라인|과징금|과태료|법안|개정안|시행령|종합 ?대책|범정부|특파모/i],
@@ -60,18 +63,21 @@ export function victims(title) {
   if (!m || /여파|사태|위탁|모의 ?해킹|소송|손해배상|과징금|제재$|주장|(?:해킹|유출)(?:에)? 이어/.test(title)) return new Set();
   const lead = t.slice(0, m.index), quoted = [...lead.matchAll(/[‘'“"]([^’'”"]{3,20})[’'”"]/g)].map((q) => q[1]);
   const words = lead.split(/\s+/).filter(Boolean), bare = (w) => w.toLowerCase().replace(/[‘’“”'",….]/g, '').replace(PARTICLE, (p, at) => (at >= 3 ? '' : p));
-  if (words.some((w) => /[가-힣]·[가-힣A-Za-z]/.test(w))) return new Set();
+  if (words.some((w) => w.split('·').map(bare).filter((p) => p && !NOT_NAME.test(p)).length > 1)) return new Set();
   const near = words.filter((w, n) => n === 0 || /[,…]$/.test(w) || n === words.length - 1 || /^개인정보/.test(words[n + 1] ?? ''));
   return new Set([...near, ...quoted].map(bare).filter((w) => /^[가-힣a-z0-9]+$/.test(w) && !NOT_NAME.test(w)));
 }
 const sameName = (x, y) => x === y || (Math.min(x.length, y.length) >= 4 && /^[가-힣]/.test(x) && (x.startsWith(y) || y.startsWith(x)));
+
+const VENDOR_RES = VENDORS.map(vendorRe);
+const vendorsIn = (title) => VENDOR_RES.filter((re) => re.test(title));
 
 // 드문 단어가 겹칠수록 같은 사건으로 본다(TF-IDF). corpus는 단어의 흔한 정도를 재는 기사 모음이다.
 export function createMatcher(corpus) {
   const cache = new Map();
   const features = (i) => {
     let f = cache.get(i);
-    if (!f) cache.set(i, f = { title: tokens(i.title), all: tokens(`${i.title} ${(i.summary ?? '').slice(0, 500)}`), hit: victims(i.title), korean: /[가-힣]/.test(i.title) });
+    if (!f) cache.set(i, f = { title: tokens(i.title), all: tokens(`${i.title} ${(i.summary ?? '').slice(0, 500)}`), hit: victims(i.title), vendors: vendorsIn(i.title), korean: /[가-힣]/.test(i.title) });
     return f;
   };
   const df = new Map();
@@ -93,6 +99,8 @@ export function createMatcher(corpus) {
     const [x, y] = [features(a), features(b)];
     if (Math.abs((a.time ?? 0) - (b.time ?? 0)) <= 2 * 86400e3 && [...x.hit].some((v) => [...y.hit].some((w) => sameName(v, w)))) return true;
     const common = shared(x.all, y.all).filter((w) => !w.startsWith('cve-'));
+    // 제목에 같은 회사가 나오고 본문의 CVE도 겹치면 나라와 문구가 달라도 같은 취약점이다.
+    if (a.cves.length <= 4 && b.cves.length <= 4 && overlap(a.cves, b.cves) && VULN.test(a.title) && VULN.test(b.title) && x.vendors.some((v) => y.vendors.includes(v))) return true;
     // 본문의 CVE는 지나가는 언급일 수 있어, 하나만 다룬 기사끼리 다른 단어도 겹칠 때만 근거로 쓴다.
     if (a.cves.length === 1 && b.cves.length === 1 && a.cves[0] === b.cves[0] && sum(common) >= (x.korean === y.korean ? 8 : 4)) return true;
     if (x.korean !== y.korean) {
@@ -114,6 +122,11 @@ export function cluster(items, same = createMatcher(items)) {
   items.forEach((it, i) => groups.set(root(i), [...(groups.get(root(i)) ?? []), it]));
   return [...groups.values()];
 }
+
+// 대표 기사의 제목으로 정하고, 모르겠으면 나머지 제목까지 본다.
+export const categorize = (articles) => (CATEGORIES.find(([, re]) => re.test(articles[0].title)) ?? CATEGORIES.find(([, re]) => re.test(articles.map((i) => i.title).join(' \n '))) ?? [OTHER])[0];
+// 업계 소식은 소개문에 사고 이야기가 섞여 있어도 위로 올리지 않는다.
+const levelOf = (category, score) => (category === OTHER ? '참고' : score >= THRESHOLD.긴급 ? '긴급' : score >= THRESHOLD.주의 ? '주의' : '참고');
 
 // ctx.kev: 악용 확인 목록(Map), ctx.info: CVE별 CVSS·EPSS(Map). 둘 다 없어도 된다.
 export function assess(group, { kev = new Map(), info = new Map() } = {}) {
@@ -143,16 +156,16 @@ export function assess(group, { kev = new Map(), info = new Map() } = {}) {
     if (re.test(titles)) add(label, points);
     else if (re.test(bodies)) add(label, points / 2);
   }
-  const category = (CATEGORIES.find(([, re]) => re.test(articles[0].title)) ?? CATEGORIES.find(([, re]) => re.test(titles)) ?? [OTHER])[0];
+  const category = categorize(articles);
   const title = articles.every((i) => i.kev) && articles[0].product ? `${articles[0].product} 취약점${cves.length > 1 ? ` ${cves.length}건` : ''}, 실제 악용 확인 (${cves[0]}${cves.length > 1 ? ' 등' : ''})` : articles[0].title;
   const summary = articles.find((i) => i.summary)?.summary ?? '';
   const found = facts({ category, articles, summary });
   const big = found.scale && found.status !== '해커 주장' && SCALE.find(([n]) => found.scale.n >= n);
   if (big) add(big[1], big[2]);
+  if (score < THRESHOLD.주의 && found.status === '피해 확인' && articles[0].region === '국내' && (found.leaked.length || reasons.some(([l]) => l === '개인정보')) && !NOT_CASE.test(title)) add('국내 유출 피해 확인', CONFIRMED);
   reasons.sort((a, b) => b[1] - a[1]);
 
-  // 업계 소식은 소개문에 사고 이야기가 섞여 있어도 위로 올리지 않는다.
-  const level = category === OTHER ? '참고' : score >= THRESHOLD.긴급 ? '긴급' : score >= THRESHOLD.주의 ? '주의' : '참고';
+  const level = levelOf(category, score);
   const first = articles.reduce((m, i) => (i.time < m.time || (i.time === m.time && i.link < m.link) ? i : m));
   return { id: createHash('sha256').update(first.link).digest('hex').slice(0, 10),
     title, summary, facts: found,
@@ -199,12 +212,14 @@ export function regroup(issues, same) {
   }
   return out.map(({ list }) => {
     const [first] = list;
-    if (list.length === 1 && !(open(first) && first.category === OTHER)) return first;
+    if (first.ai) return first;
+    // 취약점은 저장된 점수를 그대로 두고 분류만 다시 본다.
+    if (!open(first)) { const category = categorize(first.articles); return category === first.category ? first : { ...first, category, level: levelOf(category, first.score) }; }
     let next = assess(list.flatMap((i) => parts.get(i)));
-    if (list.length === 1 && next.category === OTHER) return first;
+    if (list.length === 1 && next.category === first.category && next.score <= first.score) return first;
     // 묶었다고 중요도가 원래보다 내려가지는 않게 한다.
     const top = [...list].sort((a, b) => b.score - a.score)[0];
-    if (top.score > next.score) next = { ...next, score: top.score, level: top.level, reasons: top.reasons, points: top.points };
+    if (top.score > next.score) next = { ...next, score: top.score, level: levelOf(next.category, top.score), reasons: top.reasons, points: top.points };
     const added = list.map((i) => i.added).filter(Boolean).sort((a, b) => a - b)[0];
     return { ...first, ...next, id: first.id, ...(added && { added }), related: [...new Set(list.flatMap((i) => i.related ?? []))].filter((id) => !list.some((i) => i.id === id)), merged: list.map((i) => i.id) };
   }).sort(byPriority);

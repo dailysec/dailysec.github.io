@@ -1,6 +1,6 @@
 // 웹사이트의 각 화면. 자바스크립트가 꺼져 있어도 본문은 모두 보인다.
 import { dailyCharts, miniChart } from './chart.js';
-import { CATEGORY_ORDER, OTHER, RULES, SCALE, THRESHOLD, byPriority } from './analyze.js';
+import { CATEGORY_ORDER, CONFIRMED, OTHER, RULES, SCALE, THRESHOLD, byPriority } from './analyze.js';
 import { action, conditions, excerpt, facts } from './facts.js';
 import { gist } from './gist.js';
 import { LEVELS, clip, count, esc, kst, others, summaryLine } from './render.js';
@@ -189,7 +189,7 @@ ${latest.kevRecent?.length ? `<h2 id="kev">새로 확인된 실제 악용 <small
 export function aboutPage(latest) {
   const feed = (f) => `<a href="${f}">RSS</a> <code>${esc(URL_BASE + f)}</code>`;
   const points = [['CISA 악용 확인 목록(KEV)에 있음', 6], ['랜섬웨어 조직이 악용한 취약점', 2], ['CVSS 9.0 이상 / 7.0 이상', '2 / 1'], ['30일 내 악용 예측(EPSS) 50% 이상', 1],
-    ['여러 매체가 보도', '최대 3'], ['KISA·보안 기업 발표', '최대 2'], ...SCALE.map(([, l, p]) => [l, p]), ...RULES.map(([l, , p]) => [`${l} 관련 표현`, p])];
+    ['여러 매체가 보도', '최대 3'], ['KISA·보안 기업 발표', '최대 2'], [`국내 유출 피해 확인(합계가 ${THRESHOLD.주의}점보다 낮을 때)`, CONFIRMED], ...SCALE.map(([, l, p]) => [l, p]), ...RULES.map(([l, , p]) => [`${l} 관련 표현`, p])];
   return page({ title: '안내·구독 | 보안 브리핑', current: 'about.html', body: `<h1>안내·구독</h1>
 <h2>할 수 있는 일</h2><dl><dt><a href="my.html">내 점검</a></dt><dd>쓰는 제품의 악용 취약점과 지원 종료일을 확인하고, 조치할 일에 기한과 메모를 붙입니다.</dd><dt><a href="incidents.html">유출 사고</a></dt><dd>이용 중인 서비스가 유출 사고 기사에 나왔는지 찾습니다.</dd><dt><a href="calendar.html">일정</a></dt><dd>정기 패치, 지원 종료, 조치 기한을 달력에 구독합니다.</dd><dt><a href="respond.html">사고 대응</a></dt><dd>신고 기한을 계산하고 점검표와 유출 항목별 대처법을 봅니다.</dd><dt><a href="report.html">리포트</a></dt><dd>경영진 보고에 쓸 주간·월간 요약을 보고 PDF와 엑셀용 데이터로 받습니다.</dd><dt><a href="actors.html">공격 조직</a></dt><dd>랜섬웨어 조직처럼 이름이 알려진 공격자별로 보도를 모아 봅니다.</dd><dt><a href="glossary.html">용어 설명</a></dt><dd>CVE, 제로데이처럼 자주 나오는 보안 용어를 쉬운 말로 풀었습니다.</dd><dt><a href="products.html">제품별 보기</a></dt><dd>제품 하나의 최근 이슈, 악용 취약점, 지원 종료일을 모아 봅니다.</dd><dt><a href="archive.html">검색</a></dt><dd>지난 브리핑, 악용 취약점 목록, CVE 상세 정보를 찾습니다.</dd></dl>
 <h2>구독</h2><p>RSS 주소를 RSS 리더나 업무용 메신저의 RSS 앱에 등록하면 새 소식을 받아볼 수 있습니다.</p>

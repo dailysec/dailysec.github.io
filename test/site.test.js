@@ -14,7 +14,9 @@ import { incidentsPage } from '../src/tools.js';
 import { atHome, cases, company, group, periods } from '../src/report.js';
 import { csv } from '../src/report-page.js';
 import { checkLinks } from '../scripts/check-links.js';
-import { createMatcher, regroup, victims } from '../src/analyze.js';
+import { categorize, createMatcher, regroup, victims } from '../src/analyze.js';
+import { parseRss, wanted } from '../src/collect.js';
+import { excerpt } from '../src/facts.js';
 import { activity } from '../src/actors.js';
 import { caseFiles, timeline } from '../src/case-pages.js';
 import { productFiles } from '../src/products.js';
@@ -217,10 +219,46 @@ test('같은 회사의 사고는 제목이 달라도 묶고, 이름 조각이나
   assert.deepEqual(run('DHL코리아, 두 차례 해킹 피해', '레고랜드 코리아, 추가 해킹 피해 확인'), [1, 1]);
   assert.deepEqual(run('숭실대, NHN클라우드 해킹 여파로 개인정보 유출', 'NHN클라우드 해킹 여파 인크로스도 피해'), [1, 1]);
   assert.deepEqual([...victims('테이블오더 1위 티오더 해킹... 점주 계정 유출')], ['티오더']);
+  assert.deepEqual(run('한국가나공사, 1만5,602명 개인정보 유출 확인', '한국가나공사, 고객·임직원 정보 유출...전산시스템 3곳 뚫려'), [2]);
+  assert.equal(victims('가나은행·다라은행 개인정보 유출').size, 0);
+  for (const t of ['TeamCity Vulnerability Exploited One Day After Disclosure', 'Vendor Details Eight Exploited MiCollab Flaws', 'Azure Flaws Under Active Exploitation']) assert.ok(of(t, 5).reasons.includes('실제 공격 보도'), t);
+  assert.ok(!of('Exploits and vulnerabilities in Q3 2026', 6).reasons.includes('실제 공격 보도'));
   // 묶어도 중요도가 내려가지 않고, 옛 주소를 기억한다.
   const a = { ...of('가나다몰 해킹으로 개인정보 유출', 1), score: 9, level: '긴급' }, b = of('가나다몰, 고객 정보 유출', 2);
   const [one] = regroup([a, b], () => true);
   assert.deepEqual([one.level, one.id, one.merged], ['긴급', a.id, [a.id, b.id]]);
   assert.equal(of('미 특허상표청, 서버 침입 확인', 3).category, '침해사고·유출');
   assert.equal(of('가나다, 침입탐지 시스템 출시', 4).category, '업계·기타');
+});
+
+test('종합지에서 보안 기사만 고르고, 면마다 다른 주소 꼬리표를 떼어 낸다', () => {
+  const pick = (title, s = { only: true }) => wanted(s, { title });
+  assert.ok(pick('한수원, 직원 정보 일부 유출') && pick('고객·임직원 정보 유출...전산시스템 3곳 뚫려') && pick('우리금융, 정보보호센터 신설'));
+  assert.ok(!pick('반도체 핵심 기술 유출한 일당') && !pick('하늘길 뚫려 관광객 급증') && !pick('[표] 해킹 관련주', { only: true, skip: '^\\[표' }));
+  const xml = '<rss><channel><item><title>가</title><link>https://www.yna.co.kr/view/AKR1?section=industry/all</link></item></channel></rss>';
+  assert.equal(parseRss(xml, {})[0].link, 'https://www.yna.co.kr/view/AKR1');
+});
+
+test('분류: 수상·행사·정리 기사는 업계 소식, 상장사 해킹과 취약점 공격은 제자리', () => {
+  const of = (title) => categorize([{ title }]);
+  for (const t of ['가나다, 과기정통부 장관상 수상', '⚡ Recap: IIS 0-Day, iPhone Spyware and More', '가나다, 11일 코스닥 상장... 공모 흥행']) assert.equal(of(t), '업계·기타', t);
+  assert.equal(of('[단독] 코스닥 상장사 가나다 해킹…개인정보 유출'), '침해사고·유출');
+  assert.equal(of('닷넷 결함 공격 하루 새 5배로'), '취약점·패치');
+  assert.equal(of('Microsoft Patch Tuesday: December 2026'), '취약점·패치');
+  assert.equal(of('Police Seize 300 Servers in Ransomware Takedown'), '동향·수사');
+});
+
+test('국내 유출이 확인되면 주의까지만 올리고, 나라가 달라도 회사와 CVE가 같으면 묶는다', () => {
+  const art = (title, over = {}) => ({ title, source: '가', region: '국내', kind: '언론', link: 'https://x.test/' + title, time: 1e12, titleCves: [], cves: [], summary: '', weight: 0, ...over });
+  const [a] = analyze([art('가나다교육 해킹 확인, 개인정보 유출')]);
+  assert.deepEqual([a.level, a.score], ['주의', 4]);
+  assert.equal(analyze([art('라마바 해킹 주장, 휴대전화번호 유출')])[0].level, '참고');
+  const ko = art('바라쿠다 이메일 장비 취약점 악용', { cves: ['CVE-2026-1111', 'CVE-2026-2222'] }), en = art('Barracuda flaw lets attackers gain root', { region: '해외', source: '나', cves: ['CVE-2026-1111'] });
+  const other = art('Cisco flaw lets attackers gain root', { region: '해외', source: '다', cves: ['CVE-2026-1111'] });
+  assert.deepEqual(analyze([ko, en, other]).map((i) => i.articles.length).sort(), [1, 2]);
+});
+
+test('소개문 앞의 기고자 안내와 매체 이름은 떼어 낸다', () => {
+  assert.equal(excerpt("[This is a Guest Diary by Mishal Thomas, an ISC intern as part of the SANS.edu BACS program] Scanners look for servers."), 'Scanners look for servers.');
+  assert.equal(excerpt('[라스베이거스(미국)=한정호 기자] 보안 서비스를 고도화한다.'), '보안 서비스를 고도화한다.');
 });

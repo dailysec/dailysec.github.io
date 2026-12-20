@@ -2,7 +2,7 @@
 // 잘못 읽을 수 있으므로 확실한 표현이 있을 때만 붙이고, 없으면 비워 둔다.
 
 // 매체 피드는 문단 사이 공백을 잃어버리고 소제목(■, ◆)을 본문에 이어 붙인다.
-export const tidy = (s) => s.replace(/(?<=[가-힣)”’"'])([.?!])(?=[가-힣A-Za-z“‘"▲■◆●(])/g, '$1 ').replace(/^\s*(?:\[[^\]]{2,20}\]\s*)+/, '').replace(/\s+/g, ' ').trim();
+export const tidy = (s) => s.replace(/(?<=[가-힣)”’"'])([.?!])(?=[가-힣A-Za-z“‘"▲■◆●(])/g, '$1 ').replace(/^\s*\[?This is a Guest Diary by[^\]]{5,160}\]\s*/i, '').replace(/^\s*Written by: .{5,300}? (?=Introduction )/, '').replace(/^\s*(?:\[[^\]]{2,24}\]\s*)+/, '').replace(/\s+/g, ' ').trim();
 
 const isEnd = (s) => /[.!?…]["”’)]?$/.test(s);
 const END = /(?<=[.!?…]["”’)]?)(?<!\b(?:[A-Z]|Inc|Corp|Ltd|Co|Mr|Ms|Dr|vs|No|St)\.)\s+/;
