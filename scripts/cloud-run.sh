@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# GitHub Actions에서 실행한다. 이전 기록은 저장소의 data 브랜치에 보관한다.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+KEEP_DAYS=90
+
+code=0
+git ls-remote --exit-code --heads origin data >/dev/null || code=$?
+if [ "$code" -eq 0 ]; then
+  git fetch --depth 1 origin data
+  git worktree add --force -B data _data FETCH_HEAD
+elif [ "$code" -eq 2 ]; then # 브랜치가 아직 없음(첫 실행)
+  git worktree add --force --detach _data
+  git -C _data checkout --orphan data
+  git -C _data rm -rfq .
+else
+  exit "$code"
+fi
+
+mkdir -p data briefings _data/briefings
+if [ -f _data/state.json ]; then cp _data/state.json data/; fi
+cp -r _data/briefings/. briefings/
+
+node src/index.js
+
+oldest="$(date -u -d "-$KEEP_DAYS days" +%F)"
+for f in briefings/*; do
+  if [[ "$(basename "$f")" < "$oldest" ]]; then rm -- "$f"; fi
+done
+node src/site.js
+
+# data 폴더 전체가 아니라 필요한 파일만 올린다(API 키 파일 제외).
+rm -rf _data/briefings && cp -r briefings _data/briefings
+cp data/state.json _data/state.json
+git -C _data add -A
+if ! git -C _data diff --cached --quiet; then
+  git -C _data -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+    commit -qm "브리핑 $(TZ=Asia/Seoul date +%F)"
+  git -C _data push origin data
+fi

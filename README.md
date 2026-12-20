@@ -1,0 +1,67 @@
+# 보안 데일리 브리핑
+
+국내외 보안 사이트의 공개 피드를 모아 하루치 이슈를 HTML과 Markdown으로 정리합니다. Node.js 18 이상이 필요합니다.
+
+```powershell
+npm install
+npm run brief
+```
+
+결과는 `briefings/날짜.html`, `briefings/날짜.md`에 저장됩니다.
+
+- 기본 범위는 최근 24시간입니다. 며칠 쉬었다면 마지막 실행 이후부터, 최대 7일치를 모읍니다.
+- 범위를 직접 정하려면 `node src/index.js --hours=48`처럼 실행합니다.
+- 이전 날짜의 브리핑에 나온 기사는 다시 나오지 않습니다. 기록은 `data/state.json`에 있습니다.
+- 일부 사이트 수집에 실패하면 브리핑 위쪽에 표시하고, 모두 실패하면 파일을 만들지 않고 종료 코드 1로 끝납니다.
+
+## AI 한국어 요약 (선택, 유료, 기본 꺼짐)
+
+`--ai`를 붙여 실행할 때만 동작합니다: `node src/index.js --ai`. 매일 자동 실행은 AI를 쓰지 않습니다.
+
+Claude API로 제목 번역, 요약, 총평, 같은 사건 묶기를 합니다. 사용료는 Claude Console 계정에 청구됩니다.
+아래 명령을 터미널에서 실행하고, 물어볼 때 키를 붙여넣으세요.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\set-api-key.ps1
+```
+
+- 키는 Windows 사용자 계정으로 암호화되어 `data/api-key.txt`에 저장됩니다. 다른 PC나 계정에서는 풀 수 없습니다. 지우려면 이 파일을 삭제하세요.
+- 키가 없으면 AI 단계를 건너뜁니다. 호출에 실패하면 이유를 표시하고 기본 브리핑을 만듭니다.
+- 같은 내용으로 다시 실행하면 저장된 결과를 써서 비용이 들지 않습니다. 실행마다 토큰 수와 예상 비용이 `logs`에 남습니다.
+- 모델, 지시문, 하루 최대 처리 건수는 `src/ai.js` 위쪽에 있습니다.
+
+## 고치기
+
+- 사이트 추가·삭제: `sources.json` (RSS 주소를 넣으면 됩니다. `weight`는 중요도 가산점입니다.)
+- 중요도·분류 규칙: `src/analyze.js`의 `RULES`, `CATEGORIES`
+- 테스트: `npm test`
+
+## 한계
+
+- 중요도는 키워드, 보도 매체 수, CISA의 악용 확인 목록(KEV)으로 매긴 점수라 틀릴 수 있습니다.
+- AI 요약은 기사 본문이 아니라 피드의 소개문을 바탕으로 하며, 틀릴 수 있습니다.
+- AI를 쓰지 않으면 소개문 앞부분이 그대로 나오고, 영문 기사는 번역되지 않습니다.
+
+## 매일 자동 실행 (Windows)
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\register-task.ps1 -At 08:00
+```
+
+작업 스케줄러에 `SecurityBriefing`으로 등록됩니다. 시간을 바꾸거나 폴더를 옮겼으면 다시 실행하세요.
+PC에 로그인된 상태에서 실행되고, 그 시각에 꺼져 있었다면 다음에 켜고 로그인했을 때 실행됩니다.
+실행 기록은 `logs/날짜.log`에 30일간 남습니다. 해제하려면:
+
+```powershell
+Unregister-ScheduledTask -TaskName SecurityBriefing
+```
+
+## 클라우드 실행과 웹페이지
+
+GitHub Actions가 매일 07:37(한국 시간)에 브리핑을 만들어 https://seokangsik.github.io/security-briefing/ 에 게시합니다.
+GitHub 사정으로 늦어질 수 있습니다.
+
+- 바로 실행: 저장소의 Actions → 보안 브리핑 → Run workflow
+- 설정: `.github/workflows/daily.yml`, 실행 순서: `scripts/cloud-run.sh`
+- 지난 브리핑(90일)과 실행 기록은 `data` 브랜치에 저장됩니다.
+- 모든 사이트 수집에 실패하면 실행이 실패로 표시되고, 웹페이지는 이전 내용을 유지합니다.

@@ -1,0 +1,13 @@
+[
+  { "name": "KISA 보호나라", "type": "rss", "region": "국내", "weight": 2, "url": "https://www.boho.or.kr/kr/rss.do?bbsId=B0000133" },
+  { "name": "보안뉴스", "type": "rss", "region": "국내", "weight": 0, "url": "https://www.boannews.com/rss/allArticle.xml" },
+  { "name": "데일리시큐", "type": "rss", "region": "국내", "weight": 0, "url": "https://www.dailysecu.com/rss/allArticle.xml" },
+  { "name": "AhnLab ASEC", "type": "rss", "region": "국내", "weight": 1, "url": "https://asec.ahnlab.com/ko/feed/" },
+  { "name": "CISA KEV", "type": "kev", "region": "해외", "weight": 0, "url": "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json" },
+  { "name": "The Hacker News", "type": "rss", "region": "해외", "weight": 0, "url": "https://feeds.feedburner.com/TheHackersNews" },
+  { "name": "BleepingComputer", "type": "rss", "region": "해외", "weight": 0, "url": "https://www.bleepingcomputer.com/feed/" },
+  { "name": "SecurityWeek", "type": "rss", "region": "해외", "weight": 0, "url": "https://www.securityweek.com/feed/" },
+  { "name": "Dark Reading", "type": "rss", "region": "해외", "weight": 0, "url": "https://www.darkreading.com/rss.xml" },
+  { "name": "Krebs on Security", "type": "rss", "region": "해외", "weight": 1, "url": "https://krebsonsecurity.com/feed/" },
+  { "name": "SANS ISC", "type": "rss", "region": "해외", "weight": 0, "url": "https://isc.sans.edu/rssfeed_full.xml" }
+]

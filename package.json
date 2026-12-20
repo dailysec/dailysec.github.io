@@ -1,0 +1,17 @@
+{
+  "name": "security-briefing",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "brief": "node src/index.js",
+    "test": "node test/briefing.test.js && node test/ai.test.js && node test/site.test.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0",
+    "fast-xml-parser": "^5.12.1"
+  }
+}
