@@ -76,7 +76,7 @@ function todo(r) {
   ].filter(Boolean);
 }
 
-const incidentRows = (list) => list.map((e) => `<tr><td>${span(e.since, e.date)}</td><th scope="row">${link(e.date, e.i, e.title)}${e.before ? `<small>${shortDate(e.before)}에 처음 보도</small>` : ''}</th><td>${e.f.status}</td><td>${e.f.scale ? `${esc(e.f.scale.text)}<small>${e.f.scale.basis}</small>` : '미공개'}</td><td>${e.leaked.join(', ') || '-'}</td></tr>`);
+const incidentRows = (list) => list.map((e) => `<tr><td>${span(e.since, e.date)}</td><th scope="row">${link(e.date, e.i, e.title)}${e.before ? `<small>${shortDate(e.before)}에 처음 보도</small>` : ''}${e.i.course ? `<small class="noprint"><a href="${e.i.course.file}">보도 경과 ${e.i.course.n}건</a></small>` : ''}</th><td>${e.f.status}</td><td>${e.f.scale ? `${esc(e.f.scale.text)}<small>${e.f.scale.basis}</small>` : '미공개'}</td><td>${e.leaked.join(', ') || '-'}</td></tr>`);
 
 export function reportPage(r, all) {
   const { p, kpi } = r, b4 = r.before?.kpi;

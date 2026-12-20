@@ -8,7 +8,7 @@ import { gist } from './gist.js';
 import { clip, count, esc } from './render.js';
 import { schedule, toIcs } from './reference.js';
 import { productFiles } from './products.js';
-import { caseFiles } from './case-pages.js';
+import { caseFile, caseFiles, timeline } from './case-pages.js';
 import { cases } from './report.js';
 import { reportFiles } from './report-page.js';
 import { calendarPage, headline, incidents, incidentsPage, myPage, respondPage, spread } from './tools.js';
@@ -45,6 +45,9 @@ export async function buildSite(from, to, ref = {}) {
   const earlier = linkEarlier(days);
   const events = schedule({ today: days[0].date, eol: ref.eol, kev: ref.kev });
   const out = new Map();
+  // 브리핑과 리포트의 사고에서 보도 경과 화면으로 갈 수 있게 주소를 붙여 둔다.
+  const all = cases(days, earlier);
+  for (const e of all.filter(caseFile)) { const t = timeline(e); for (const x of t) x.i.course = { file: caseFile(e), n: t.length }; }
   days.forEach((b, n) => out.set(`${b.date}.html`, dayPage(b, { prev: days[n + 1]?.date, next: days[n - 1]?.date, earlier, days, latest: n === 0, head: n === 0 ? headline(b, events) : '' })));
   out.set('index.html', out.get(`${days[0].date}.html`));
   out.set('archive.html', archivePage(days));
@@ -53,7 +56,6 @@ export async function buildSite(from, to, ref = {}) {
   for (const [name, body] of productFiles(days, ref)) out.set(name, body);
   out.set('about.html', aboutPage(days[0]));
   out.set('my.html', myPage(ref));
-  const all = cases(days, earlier);
   for (const [name, body] of caseFiles(all)) out.set(name, body);
   out.set('incidents.html', incidentsPage(all, spread(incidents(days, earlier), days)));
   out.set('calendar.html', calendarPage(events, days[0].date));

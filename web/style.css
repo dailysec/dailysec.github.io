@@ -267,7 +267,7 @@ svg .val{fill:var(--ink);font-weight:600}
 @page{size:A4;margin:14mm 14mm 16mm;@bottom-right{content:counter(page) " / " counter(pages);font:9pt "Noto Sans CJK KR","Malgun Gothic",sans-serif;color:#55646c}@bottom-left{content:"보안 동향 보고";font:9pt "Noto Sans CJK KR","Malgun Gothic",sans-serif;color:#55646c}}
 @media print{
 :root{--bg:#fff;--soft:#f3f5f6;--ink:#16232a;--sub:#55646c;--line:#d8dfe2;--link:#0a5c78;--c-one:#2a78d6;print-color-adjust:exact;-webkit-print-color-adjust:exact}
-main:has(.report)+footer,.periods,.get,.past,.tip{display:none}
+main:has(.report)+footer,.periods,.get,.past,.tip,.noprint{display:none}
 main:has(.report){padding:0;max-width:none}
 .report{font-size:10.5pt;line-height:1.5}
 .report h1{font-size:20pt;margin:0 0 2px}.report h2{font-size:13pt;margin:18px 0 6px;break-after:avoid}

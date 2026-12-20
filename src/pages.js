@@ -84,7 +84,7 @@ ${summary ? `<p class="sum"${lang(summary)}>${esc(summary)}</p>` : ''}
 ${cves.length ? `<ul class="cves">${cves.join('')}</ul>` : ''}
 ${related.length ? `<p class="rel">관련 이슈: ${related.map((r) => `<a href="#i-${esc(r.id)}"${lang(r.title)}>${esc(clip(r.title, 50))}</a>`).join(', ')}</p>` : ''}
 ${score}${originals}</div>
-<p class="meta">${[esc(i.category), links, translate, pages.length && `제품 ${pages.map((n) => `<a href="${productFile(n)}">${esc(label(n).replace(/\(.*\)$/, ''))}</a>`).join(', ')}`, before && `이전 보도 ${before}`].filter(Boolean).map((x) => `<span>${x}</span>`).join('')}</p></article>`;
+<p class="meta">${[esc(i.category), links, translate, pages.length && `제품 ${pages.map((n) => `<a href="${productFile(n)}">${esc(label(n).replace(/\(.*\)$/, ''))}</a>`).join(', ')}`, before && `이전 보도 ${before}`, i.course && `<a href="${i.course.file}">이 사고의 보도 경과 ${i.course.n}건</a>`].filter(Boolean).map((x) => `<span>${x}</span>`).join('')}</p></article>`;
 }
 
 const dueText = (due, date) => { const n = daysLeft(due, date); return n > 0 ? `${n}일 남음` : n === 0 ? '오늘까지' : '지남'; };
