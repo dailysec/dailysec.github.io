@@ -27,10 +27,11 @@ const CATEGORIES = [
   [OTHER, new RegExp(`${ROUNDUP.source}|침해 ?사고 대응 솔루션|혁신상품|보안 AI .*공개|빅데이터\\]|로펌ON\\]|해킹 ?(?:방어 ?)?(?:대회|시험)|\\bCTF\\b|리포트\\]|기고\\]|칼럼\\]`, 'i')],
   ['동향·수사', /가장 많(?:았|이)|껑충|폭증|급증|일상화|\d배|증가세|통계|전망|실전훈련|징역|기소|체포|검거|구속|송치|\bjailed\b|sentenced|arrest(?:s|ed)\b|extradited|indicted|pleads? guilty/i],
   ['침해사고·유출', /해킹 사고|개인정보.{0,10}유출(?!.{0,12}배)|정보 ?유출 (?:확인|사고)/],
+  ['침해사고·유출', /(?:서버|시스템|기능|망).{0,10}침입(?! ?(?:탐지|방지|차단))|무단 ?(?:접근|접속).{0,6}(?:확인|발견|정황)|공격받아/],
   ['정책·규제', /안내서|가이드라인|과징금|과태료|법안|개정안|시행령|종합 ?대책|범정부|특파모/i],
   ['취약점·패치', VULN],
   ['침해사고·유출', /유출|노출|침해|해킹|breach|stolen|stole\b|\bleak|\bhacked|data theft|cyberattack|사이버 ?공격|보안 사고|security (?:incident|threat)|개인정보 판매/i],
-  ['악성코드·공격', /악성|랜섬|피싱|스미싱|스틸러|백도어|봇넷|APT|malware|ransom|phish|stealer|backdoor|botnet|trojan|wiper|spyware|\bworm\b|campaign|attack|hack|hijack|extortion|scam|해커|탈취|다크웹|takeover|variant|supply[- ]chain (?:attack|hack)|threat landscape|\bAPT|espionage|botnets?/i],
+  ['악성코드·공격', /악성|랜섬|피싱|스미싱|스틸러|백도어|봇넷|APT|malware|ransom|phish|stealer|backdoor|botnet|trojan|wiper|spyware|\bworm\b|campaign|attack|hack|hijack|extortion|scam|해커|탈취|다크웹|takeover|variant|supply[- ]chain (?:attack|hack)|threat landscape|\bAPT|espionage|botnets?|겨냥한 (?:AI |사이버 ?)?공격|공격 시도에/i],
   ['정책·규제', /정책|규제|법안|개정|가이드|안내서|과징금|개인정보위|금감원|금융위|과기정통부|국정원|sanction|regulat|\blaw\b|\bbill\b|policy|\bcourt\b|fined\b|settlement|\bFTC\b/i],
 ];
 export const CATEGORY_ORDER = ['취약점·패치', '침해사고·유출', '악성코드·공격', '정책·규제', '동향·수사', OTHER];
@@ -50,12 +51,27 @@ export const tokens = (s) => new Set((s.normalize('NFKC').toLowerCase()
   .map((w) => (/^[가-힣]{3,}$/.test(w) ? w.replace(PARTICLE, (m, at) => (at >= 2 ? '' : m)) : w))
   .filter((w) => !COMMON.has(w)));
 
+// 제목에서 사고를 당한 쪽의 이름. 첫 낱말, 쉼표·'해킹'·'개인정보' 바로 앞 낱말, 따옴표로 묶은 이름만 본다. 매체마다 다르게 쓴 같은 회사의 사고를 묶는 데 쓴다.
+// 다른 회사의 사고로 피해를 본 경우('A 해킹 여파로 B…')나 여러 회사를 다룬 제목은 낱말만으로 가리기 어려워 비워 둔다.
+const HIT = /해킹|유출|침해|랜섬웨어|사이버 ?공격|무단 ?접근|비인가/;
+const NOT_NAME = /^(?:\d.*|[a-z]{1,2}|.{0,2}|.*(?:업체|기업|업계|플랫폼|기관|정보|번호|시스템|서버|그룹사|계열사|임직원|서비스|솔루션|사이트|페이지|이용자|회원|고객|해커|조직|은행권|금융권|정부|당국)|병원|대학|대학교|학교|호텔|잇단|잇따라|알뜰폰|코리아|온라인|콘텐츠|글로벌|미국|일본|중국|영국|호주|국내|해외|전세계|보안|피해|추가|의심|정황|내부|외부|비대면|모바일|개인정보.*|테이블오더)$/;
+export function victims(title) {
+  const t = title.normalize('NFKC').replace(/^\s*(?:\[[^\]]*\]\s*)+/, ''), m = t.match(HIT);
+  if (!m || /여파|사태|위탁|모의 ?해킹|소송|손해배상|과징금|제재$|주장|(?:해킹|유출)(?:에)? 이어/.test(title)) return new Set();
+  const lead = t.slice(0, m.index), quoted = [...lead.matchAll(/[‘'“"]([^’'”"]{3,20})[’'”"]/g)].map((q) => q[1]);
+  const words = lead.split(/\s+/).filter(Boolean), bare = (w) => w.toLowerCase().replace(/[‘’“”'",….]/g, '').replace(PARTICLE, (p, at) => (at >= 3 ? '' : p));
+  if (words.some((w) => /[가-힣]·[가-힣A-Za-z]/.test(w))) return new Set();
+  const near = words.filter((w, n) => n === 0 || /[,…]$/.test(w) || n === words.length - 1 || /^개인정보/.test(words[n + 1] ?? ''));
+  return new Set([...near, ...quoted].map(bare).filter((w) => /^[가-힣a-z0-9]+$/.test(w) && !NOT_NAME.test(w)));
+}
+const sameName = (x, y) => x === y || (Math.min(x.length, y.length) >= 4 && /^[가-힣]/.test(x) && (x.startsWith(y) || y.startsWith(x)));
+
 // 드문 단어가 겹칠수록 같은 사건으로 본다(TF-IDF). corpus는 단어의 흔한 정도를 재는 기사 모음이다.
 export function createMatcher(corpus) {
   const cache = new Map();
   const features = (i) => {
     let f = cache.get(i);
-    if (!f) cache.set(i, f = { title: tokens(i.title), all: tokens(`${i.title} ${(i.summary ?? '').slice(0, 500)}`), korean: /[가-힣]/.test(i.title) });
+    if (!f) cache.set(i, f = { title: tokens(i.title), all: tokens(`${i.title} ${(i.summary ?? '').slice(0, 500)}`), hit: victims(i.title), korean: /[가-힣]/.test(i.title) });
     return f;
   };
   const df = new Map();
@@ -75,6 +91,7 @@ export function createMatcher(corpus) {
     if (a.titleCves.length && b.titleCves.length) return false;
     if (Math.abs((a.time ?? 0) - (b.time ?? 0)) > 5 * 86400e3) return false;
     const [x, y] = [features(a), features(b)];
+    if (Math.abs((a.time ?? 0) - (b.time ?? 0)) <= 2 * 86400e3 && [...x.hit].some((v) => [...y.hit].some((w) => sameName(v, w)))) return true;
     const common = shared(x.all, y.all).filter((w) => !w.startsWith('cve-'));
     // 본문의 CVE는 지나가는 언급일 수 있어, 하나만 다룬 기사끼리 다른 단어도 겹칠 때만 근거로 쓴다.
     if (a.cves.length === 1 && b.cves.length === 1 && a.cves[0] === b.cves[0] && sum(common) >= (x.korean === y.korean ? 8 : 4)) return true;
@@ -165,6 +182,32 @@ export function relate(issues, corpus) {
 
 export function analyze(items, ctx = {}) {
   return cluster(items, ctx.same).map((g) => assess(g, ctx)).sort(byPriority);
+}
+
+// 묶고 나누는 규칙을 고치면 저장된 지난 브리핑에도 적용한다. 기사를 다시 받지 않고 저장된 기사만 쓴다.
+// 취약점 이슈는 그날의 점수를 지키려고 건드리지 않는다.
+// 저장된 기사에는 소개문과 본문 CVE가 없다. 소개문은 이슈의 대표 기사 것이다.
+export const restore = (i) => i.articles.map((a, n) => ({ weight: 0, ...a, titleCves: a.titleCves ?? [], cves: a.titleCves ?? [], summary: a.summary ?? (n ? '' : i.summary ?? '') }));
+export function regroup(issues, same) {
+  const open = (i) => !i.ai && !i.cves.length && !i.articles.some((a) => a.source === 'CISA KEV');
+  const parts = new Map(issues.map((i) => [i, open(i) ? restore(i) : []]));
+  const incident = (i) => open(i) && i.category === '침해사고·유출';
+  const out = [];
+  for (const i of issues) {
+    const g = incident(i) && out.find((o) => incident(o.list[0]) && o.list.some((x) => parts.get(x).some((a) => parts.get(i).some((c) => same(a, c)))));
+    if (g) g.list.push(i); else out.push({ list: [i] });
+  }
+  return out.map(({ list }) => {
+    const [first] = list;
+    if (list.length === 1 && !(open(first) && first.category === OTHER)) return first;
+    let next = assess(list.flatMap((i) => parts.get(i)));
+    if (list.length === 1 && next.category === OTHER) return first;
+    // 묶었다고 중요도가 원래보다 내려가지는 않게 한다.
+    const top = [...list].sort((a, b) => b.score - a.score)[0];
+    if (top.score > next.score) next = { ...next, score: top.score, level: top.level, reasons: top.reasons, points: top.points };
+    const added = list.map((i) => i.added).filter(Boolean).sort((a, b) => a - b)[0];
+    return { ...first, ...next, id: first.id, ...(added && { added }), related: [...new Set(list.flatMap((i) => i.related ?? []))].filter((id) => !list.some((i) => i.id === id)), merged: list.map((i) => i.id) };
+  }).sort(byPriority);
 }
 
 // 이전 브리핑에서 다룬 기사는 빼되, 같은 날 다시 실행하면 같은 결과가 나오게 한다.

@@ -14,6 +14,7 @@ import { incidentsPage } from '../src/tools.js';
 import { atHome, cases, company, group, periods } from '../src/report.js';
 import { csv } from '../src/report-page.js';
 import { checkLinks } from '../scripts/check-links.js';
+import { createMatcher, regroup, victims } from '../src/analyze.js';
 import { activity } from '../src/actors.js';
 import { caseFiles, timeline } from '../src/case-pages.js';
 import { productFiles } from '../src/products.js';
@@ -205,4 +206,21 @@ test('링크 검사: 없는 파일, 없는 위치, 겹친 id를 찾는다', () =
   writeFileSync(join(dir, 'b.html'), '<p id="z"></p>');
   const { links, bad } = checkLinks(dir);
   assert.deepEqual([links, bad.length], [4, 3]);
+});
+
+test('같은 회사의 사고는 제목이 달라도 묶고, 이름 조각이나 여파 기사는 묶지 않는다', () => {
+  const art = (title, n, source = '가') => ({ title, source, region: '국내', kind: '언론', link: 'https://x.test/' + n, time: 1e12 + n, titleCves: [] });
+  const of = (title, n) => analyze([{ ...art(title, n), summary: '', cves: [], weight: 0 }])[0];
+  const run = (...titles) => { const list = titles.map(of); return regroup(list, createMatcher(list.flatMap((i) => i.articles.map((a) => ({ ...a, cves: [] }))))).map((i) => i.articles.length).sort(); };
+  assert.deepEqual(run('코웨이 해킹으로 고객 개인정보 유출', '코웨이, 고객 7만8000명 개인정보 유출'), [2]);
+  assert.deepEqual(run('한미약품 해킹으로 개인정보 유출', '한미약품그룹, 해킹으로 주주 정보 유출'), [2]);
+  assert.deepEqual(run('DHL코리아, 두 차례 해킹 피해', '레고랜드 코리아, 추가 해킹 피해 확인'), [1, 1]);
+  assert.deepEqual(run('숭실대, NHN클라우드 해킹 여파로 개인정보 유출', 'NHN클라우드 해킹 여파 인크로스도 피해'), [1, 1]);
+  assert.deepEqual([...victims('테이블오더 1위 티오더 해킹... 점주 계정 유출')], ['티오더']);
+  // 묶어도 중요도가 내려가지 않고, 옛 주소를 기억한다.
+  const a = { ...of('가나다몰 해킹으로 개인정보 유출', 1), score: 9, level: '긴급' }, b = of('가나다몰, 고객 정보 유출', 2);
+  const [one] = regroup([a, b], () => true);
+  assert.deepEqual([one.level, one.id, one.merged], ['긴급', a.id, [a.id, b.id]]);
+  assert.equal(of('미 특허상표청, 서버 침입 확인', 3).category, '침해사고·유출');
+  assert.equal(of('가나다, 침입탐지 시스템 출시', 4).category, '업계·기타');
 });

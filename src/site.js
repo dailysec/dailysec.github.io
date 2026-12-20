@@ -2,7 +2,7 @@
 import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { OTHER, createMatcher } from './analyze.js';
+import { OTHER, createMatcher, regroup, restore } from './analyze.js';
 import { action, facts } from './facts.js';
 import { actorsPage } from './actors.js';
 import { glossaryPage } from './glossary.js';
@@ -43,7 +43,11 @@ export async function buildSite(from, to, ref = {}) {
   if (!names.length) throw new Error('게시할 브리핑이 없습니다.');
   const days = await Promise.all(names.map(async (f) => JSON.parse(await readFile(join(from, f), 'utf8'))));
   // 읽는 규칙을 고치면 지난 브리핑에도 적용되게 다시 읽는다.
-  for (const b of days) for (const i of b.issues) i.facts = facts(i);
+  const same = createMatcher(days.flatMap((b) => b.issues.flatMap(restore)));
+  for (const b of days) {
+    b.issues = regroup(b.issues, same);
+    for (const i of b.issues) i.facts = facts(i);
+  }
   const earlier = linkEarlier(days);
   const events = schedule({ today: days[0].date, eol: ref.eol, kev: ref.kev });
   const out = new Map();
