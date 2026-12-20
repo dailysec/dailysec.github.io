@@ -12,14 +12,19 @@ for (const el of $$('.js')) el.hidden = false;
 const ALIASES = typeof VENDORS === 'undefined' ? [] : VENDORS;
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const one = (w) => (/^[\x00-\x7f]+$/.test(w) ? `(?<![a-z0-9])${escapeRe(w)}${w.length > 4 ? '' : '(?![a-z0-9])'}` : escapeRe(w));
-const wordRe = (w) => new RegExp((ALIASES.find((g) => g.includes(w)) ?? [w]).map(one).join('|'));
-const matcher = (query) => { const res = query.toLowerCase().trim().split(/\s+/).filter(Boolean).map(wordRe); return (t) => res.every((r) => r.test(t)); };
+// 우리말과 영어 기사에서 다르게 쓰는 말. 어느 쪽으로 찾아도 둘 다 나오게 한다.
+const TERMS = [['랜섬웨어', '랜섬', 'ransomware'], ['피싱', 'phishing'], ['제로데이', 'zero-day', 'zeroday', '0-day'], ['공급망', 'supply chain', 'supply-chain'], ['방화벽', 'firewall'], ['취약점', 'vulnerability', 'vulnerabilities', 'flaw', 'flaws'],
+  ['유출', 'breach', 'leak', 'leaks', 'leaked'], ['악성코드', 'malware'], ['백도어', 'backdoor'], ['스파이웨어', 'spyware'], ['봇넷', 'botnet'], ['패치', 'patch'], ['북한', 'north korea'], ['중국', 'china', 'chinese'], ['러시아', 'russia']];
+// 네 글자가 넘는 우리말은 띄어쓰기가 달라도 찾는다. 예: 개인정보유출, 개인정보 유출
+const loose = (w) => (/^[가-힣]{4,}$/.test(w) ? [...w].join('\\s?') : one(w));
+const wordRe = (w) => new RegExp((ALIASES.find((g) => g.includes(w)) ?? TERMS.find((g) => g.includes(w)) ?? [w]).map(loose).join('|'));
+const matcher = (query) => { const res = query.toLowerCase().replace(/supply chain/g, '공급망').replace(/north korean?/g, '북한').replace(/zero day/g, '제로데이').trim().split(/\s+/).filter(Boolean).map(wordRe); return (t) => res.every((r) => r.test(t)); };
 
 // 예약 실행이 멈추면 오래된 브리핑을 최신으로 착각하지 않게 알린다.
 const generated = Number(document.documentElement.dataset.generated);
 if (generated && $('#stale')) {
   const hours = Math.floor((Date.now() - generated) / 3600e3);
-  if (hours >= 20) { $('#stale').textContent = `마지막 갱신이 ${hours}시간 전입니다. 자동 갱신이 늦어지고 있을 수 있습니다.`; $('#stale').hidden = false; }
+  if (hours >= 12) { $('#stale').textContent = `마지막 갱신이 ${hours}시간 전입니다. 자동 갱신이 늦어지고 있을 수 있습니다.`; $('#stale').hidden = false; }
 }
 
 // 오타 찾기: 두 단어가 몇 글자 다른지 센다.

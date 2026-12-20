@@ -145,3 +145,16 @@ test('업종은 피해를 본 곳을 기준으로 나누고, 모르면 미분류
   assert.equal(of('가나다 해킹', '가나다에서 개인정보가 유출됐다.'), '미분류');
   assert.equal(of('가나다 해킹', '알뜰폰 사업자 가나다에서 개인정보가 유출됐다.'), 'IT·통신');
 });
+
+test('검색은 띄어쓰기와 우리말·영어 표기가 달라도 찾는다', () => {
+  const code = readFileSync(new URL('../web/app.js', import.meta.url), 'utf8');
+  const part = code.slice(code.indexOf('const escapeRe'), code.indexOf('\n', code.indexOf('const matcher')));
+  const matcher = new Function('ALIASES', `${part}; return matcher;`)([['microsoft', '마이크로소프트', 'ms']]);
+  assert.ok(matcher('개인정보유출')('롯데온 개인정보 유출'));
+  assert.ok(matcher('랜섬웨어')('new ransomware attack'));
+  assert.ok(matcher('phishing')('피싱 메일 주의'));
+  assert.ok(matcher('MS 취약점')('microsoft fixes critical flaws'));
+  assert.ok(matcher('supply chain')('공급망 공격'));
+  assert.ok(!matcher('ms')('problems found'));
+  assert.ok(!matcher('개인정보유출')('개인정보 보호'));
+});
