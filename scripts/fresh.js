@@ -4,10 +4,12 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { lastEight } from './when.js';
 
-const name = readdirSync('briefings').filter((f) => /^\d{4}-\d\d-\d\d\.json$/.test(f)).sort().at(-1);
-const last = name ? JSON.parse(readFileSync(`briefings/${name}`, 'utf8')) : {};
+// 사용: node scripts/fresh.js [브리핑 폴더] [출처 파일]
+const [dir = 'briefings', list = 'sources.json'] = process.argv.slice(2);
+const name = readdirSync(dir).filter((f) => /^\d{4}-\d\d-\d\d\.json$/.test(f)).sort().at(-1);
+const last = name ? JSON.parse(readFileSync(`${dir}/${name}`, 'utf8')) : {};
 const names = (list) => (list ?? []).map((s) => s.name).sort().join();
-const same = names(last.sources) === names(JSON.parse(readFileSync('sources.json', 'utf8')));
+const same = names(last.sources) === names(JSON.parse(readFileSync(list, 'utf8')));
 const fresh = ['push', 'schedule'].includes(process.env.GITHUB_EVENT_NAME) && (last.generatedAt ?? 0) >= lastEight(Date.now()) && same;
-console.log(fresh ? '아침 8시 이후에 이미 모아서 화면만 새로 만듭니다.' : `새로 수집합니다.${same ? '' : ' (출처 목록이 바뀜)'}`);
+console.log(`${dir}:`, fresh ? '아침 8시 이후에 이미 모아서 화면만 새로 만듭니다.' : `새로 수집합니다.${same ? '' : ' (출처 목록이 바뀜)'}`);
 process.exitCode = fresh ? 0 : 1;

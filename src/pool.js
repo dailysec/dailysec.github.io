@@ -8,10 +8,10 @@ const HOUR = 3600e3, KEEP = 3 * 24 * HOUR;
 const at = (p) => fileURLToPath(new URL(`../${p}`, import.meta.url));
 
 export async function loadPool(file = at('data/pool.json')) {
-  try { const p = JSON.parse(await readFile(file, 'utf8')); return { savedAt: p.savedAt ?? 0, items: p.items ?? [] }; }
+  try { const p = JSON.parse(await readFile(file, 'utf8')); return { savedAt: p.savedAt ?? 0, items: p.items ?? [], ai: p.ai ?? [] }; }
   catch (e) {
     if (e.code !== 'ENOENT') console.error(`모아 둔 기사를 읽지 못해 새로 시작합니다: ${e.message}`);
-    return { savedAt: 0, items: [] };
+    return { savedAt: 0, items: [], ai: [] };
   }
 }
 
@@ -30,11 +30,14 @@ export function addPooled(results, pool, seen = {}) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const now = Date.now(), pool = await loadPool();
-  const sources = JSON.parse(await readFile(at('sources.json'), 'utf8')).filter((s) => s.type === 'rss');
-  const results = await collect(sources);
-  for (const r of results) if (r.error) console.log(`실패  ${r.source.name}: ${r.error}`);
-  const items = mergePool(pool.items, results.flatMap((r) => r.items), now);
+  // 두 브리핑에 함께 쓰는 매체는 고르는 기사가 달라 따로 담는다. 같은 피드는 한 번만 받는다.
+  const gather = async (file, old) => {
+    const results = await collect(JSON.parse(await readFile(at(file), 'utf8')).filter((s) => s.type === 'rss'));
+    for (const r of results) if (r.error) console.log(`실패  ${r.source.name}: ${r.error}`);
+    return mergePool(old, results.flatMap((r) => r.items), now);
+  };
+  const items = await gather('sources.json', pool.items), ai = await gather('sources-ai.json', pool.ai);
   await mkdir(at('data'), { recursive: true });
-  await writeFile(at('data/pool.json'), JSON.stringify({ savedAt: now, items }));
-  console.log(`모아 둔 기사 ${pool.items.length}건 → ${items.length}건`);
+  await writeFile(at('data/pool.json'), JSON.stringify({ savedAt: now, items, ai }));
+  console.log(`모아 둔 기사 ${pool.items.length}건 → ${items.length}건, AI 기사 ${pool.ai.length}건 → ${ai.length}건`);
 }

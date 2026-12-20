@@ -24,8 +24,8 @@ const nvd = (c) => ext(`https://nvd.nist.gov/vuln/detail/${encodeURIComponent(c)
 const SERVICES = {
   sec: { name: '보안 브리핑', home: './', about: '국내외 보안 이슈를 매일 모아 중요도순으로 정리합니다.', menu: [['./', '오늘'], ['my.html', '내 점검'], ['incidents.html', '유출 사고'], ['calendar.html', '일정'], ['respond.html', '사고 대응'], ['trends.html', '동향'], ['report.html', '리포트'], ['archive.html', '검색'], ['about.html', '안내']],
     foot: '기사 저작권은 각 매체에 있습니다. 제목과 소개문 일부만 싣고 원문으로 연결합니다. 중요도는 규칙으로 계산한 참고값입니다. <a href="glossary.html">용어 설명</a>' },
-  ai: { name: 'AI 브리핑', home: 'ai.html', about: '임원면접을 준비하기 위해 AI 흐름, 예상 질문, 용어를 정리한 자료입니다.', menu: [['ai.html', '한눈에'], ['ai-topics.html', '주제별 정리'], ['ai-questions.html', '예상 질문'], ['ai-terms.html', '용어']],
-    foot: '공개된 보도와 보고서를 요약한 참고 자료입니다. 숫자는 표시한 날짜의 출처를 따르며, 면접 전에 원문에서 다시 확인하세요.' },
+  ai: { name: 'AI 브리핑', home: 'ai.html', about: '국내외 AI 소식을 매일 아침 모아 주제별로 정리합니다.', menu: [['ai.html', '오늘'], ['ai-trends.html', '흐름'], ['ai-archive.html', '지난 소식'], ['ai-about.html', '안내']],
+    foot: '기사 저작권은 각 매체에 있습니다. 제목과 소개문 일부만 싣고 원문으로 연결합니다. 순서와 분류는 규칙으로 정한 참고값입니다.' },
 };
 
 export function page({ title, current, body, generatedAt, date, tools = false, connect = '', service = 'sec' }) {
@@ -39,7 +39,7 @@ export function page({ title, current, body, generatedAt, date, tools = false, c
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; connect-src 'self'${connect}; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer"><meta name="description" content="${on.about}">
 <title>${esc(title)}</title><link rel="stylesheet" href="style.css"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="manifest" href="manifest.webmanifest">
-${service === 'ai' ? '<script src="prep.js" defer></script>' : `<link rel="alternate" type="application/rss+xml" title="보안 브리핑" href="feed.xml"><link rel="alternate" type="application/rss+xml" title="보안 브리핑 긴급" href="urgent.xml">
+${service === 'ai' ? '<link rel="alternate" type="application/rss+xml" title="AI 브리핑" href="ai-feed.xml"><script src="ai.js" defer></script>' : `<link rel="alternate" type="application/rss+xml" title="보안 브리핑" href="feed.xml"><link rel="alternate" type="application/rss+xml" title="보안 브리핑 긴급" href="urgent.xml">
 <script src="vendors.js" defer></script><script src="app.js" defer></script>`}${tools ? '<script src="tools.js" defer></script>' : ''}</head>
 <body${service === 'ai' ? ' class="ai"' : ''}><a class="skip" href="#main">본문으로 건너뛰기</a>
 <header class="bar"><div class="svc"><nav class="wrap" aria-label="서비스">${services}</nav></div><div class="wrap"><nav aria-label="${on.name} 메뉴">${nav}</nav></div></header>

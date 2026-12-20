@@ -200,31 +200,13 @@ h4{font-size:16px;margin:16px 0 4px}
 .picks{display:flex;flex-wrap:wrap;gap:8px}
 .guide h3{margin:18px 0 4px}.guide ul{margin:0;padding-left:22px}
 #cve .facts div{display:grid;grid-template-columns:150px minmax(0,1fr);gap:0 12px}
-.core{margin:0;padding:0;list-style:none;counter-reset:c;max-width:50em}
-.core li{counter-increment:c;display:grid;grid-template-columns:36px minmax(0,1fr);padding:14px 0;border-bottom:1px solid var(--line)}
-.core li::before{content:counter(c);font-size:22px;font-weight:700;line-height:1.35;color:var(--sub);grid-row:span 2}
-.core h3{margin:0;font-size:19px;line-height:1.45}.core p{margin:4px 0 0}
-.from{display:block;font-size:13px;color:var(--sub)}.from a{color:inherit}
-.nums{margin:0;border-top:1px solid var(--line)}
-.nums>div{display:grid;grid-template-columns:270px minmax(0,1fr);gap:0 24px;padding:14px 0;border-bottom:1px solid var(--line)}
-.nums dt{margin:0;font-size:23px;font-weight:700;line-height:1.35}.nums dd{margin:0}.nums dd>span{display:block;color:var(--sub);font-size:15px}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:0 56px}
-.when li{padding:9px 0;border-bottom:1px solid var(--line)}.when b{display:block}
-.toc{display:flex;flex-wrap:wrap;gap:4px 20px;padding:10px 0;border-block:1px solid var(--line)}.toc a{padding:4px 0}
-.topic{scroll-margin-top:8px;padding-top:8px;border-bottom:1px solid var(--line);padding-bottom:24px}
-.topic h2{font-size:24px;margin:28px 0 2px}.lead{margin:0 0 8px;font-size:17px;color:var(--sub)}
-.topicbody{display:grid;grid-template-columns:1fr 1fr;gap:0 48px}.topic h3{font-size:16px;margin:16px 0 6px}
-.topic ul,.q ul{margin:0;padding-left:20px}.topic li{padding:4px 0}
-blockquote{margin:0;padding:14px 18px;background:var(--soft);border-radius:8px;line-height:1.7}
-.q{border-bottom:1px solid var(--line);scroll-margin-top:12px}.q summary{font-size:17px;padding:14px 0}.q>div{padding:0 0 18px 18px;max-width:48em}
-.q h3{font-size:15px;margin:12px 0 4px}.q p{margin:8px 0 0}.q p b{margin-right:6px}.q .b{font-weight:400;white-space:nowrap}
-.picked{background:var(--watch);box-shadow:0 0 0 10px var(--watch)}
-.memo small{font-weight:400;color:var(--sub)}.memo{display:block;margin-top:14px;font-weight:600;font-size:15px}
-textarea{display:block;width:100%;margin-top:6px;font:inherit;font-weight:400;padding:10px 12px;border:1px solid var(--sub);border-radius:6px;background:var(--bg);color:var(--ink);resize:vertical}
-@media(max-width:860px){.two,.topicbody{grid-template-columns:minmax(0,1fr)}.nums>div{grid-template-columns:minmax(0,1fr)}}
+.topicsec{scroll-margin-top:8px}.topicsec h2{color:var(--ink)}.top h2{color:var(--link)}
+.big h3{font-size:21px}.meta b{color:var(--ink)}.rest>summary{width:fit-content;color:var(--link)}
+.jump{list-style:none;margin:0 0 8px;padding:0}.jump li{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-top:1px solid var(--line)}.jump span{color:var(--sub);font-variant-numeric:tabular-nums}
+.flow{display:grid;grid-template-columns:1fr 1fr;gap:0 48px}.flow section{padding:14px 0;border-bottom:1px solid var(--line);scroll-margin-top:8px}.flow h3{margin:0}.flow small{font-weight:400;font-size:14px;color:var(--sub)}.flow svg{margin:6px 0 0}.flow p{margin:6px 0}.flow ul{margin:0;padding-left:18px;font-size:15px}
+@media(max-width:860px){.flow{grid-template-columns:minmax(0,1fr)}}
 @page ai{@bottom-left{content:"AI 브리핑"}}
 .ai main{page:ai}
-@media print{.toc,.ai .note{display:none}.q,.topic li,blockquote,.nums>div{break-inside:avoid}}
 @media(prefers-contrast:more){:root{--sub:var(--ink);--line:var(--ink)}.b,.levels button{box-shadow:inset 0 0 0 1px currentColor}}
 @media(forced-colors:active){.b,.tag,.todo{border:1px solid}}
 

@@ -7,8 +7,8 @@
     "node": ">=18"
   },
   "scripts": {
-    "brief": "node src/index.js && node src/site.js",
-    "test": "node test/briefing.test.js && node test/ai.test.js && node test/site.test.js"
+    "brief": "node src/index.js && node src/ai-run.js && node src/site.js",
+    "test": "node test/briefing.test.js && node test/ai.test.js && node test/site.test.js && node test/ai-news.test.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",

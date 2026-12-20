@@ -1,6 +1,7 @@
 node_modules/
 data/
 briefings/
+ai-briefings/
 logs/
 _site/
 _data/

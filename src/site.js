@@ -9,7 +9,7 @@ import { glossaryPage } from './glossary.js';
 import { gist } from './gist.js';
 import { clip, count, esc } from './render.js';
 import { schedule, toIcs } from './reference.js';
-import { prepFiles } from './prep.js';
+import { aiFiles } from './ai-pages.js';
 import { productFiles } from './products.js';
 import { caseFile, caseFiles, timeline } from './case-pages.js';
 import { cases } from './report.js';
@@ -20,8 +20,8 @@ import { DAY, URL_BASE, aboutPage, archivePage, dayPage, dayTime, page, shortDat
 
 const SECTOR = /은행|금융|금감원|카드사|보험|증권|농협|저축|거래소|공사|공단|정부|행안부|시청|도청|교육청|법무부|국무부|국세청|지자체|\bbanks?\b|financial|\bgovernment\b|ministry|federal|\bagency\b/i;
 
-const rss = (title, file, items) => `<?xml version="1.0" encoding="UTF-8"?>
-<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel><title>${esc(title)}</title><link>${esc(URL_BASE)}</link><description>국내외 보안 이슈 브리핑</description><language>ko</language>
+const rss = (title, file, items, about = '국내외 보안 이슈 브리핑') => `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel><title>${esc(title)}</title><link>${esc(URL_BASE)}</link><description>${esc(about)}</description><language>ko</language>
 <atom:link href="${esc(URL_BASE + file)}" rel="self" type="application/rss+xml"/>
 ${items.map((i) => `<item><title>${esc(i.title)}</title><link>${esc(i.link)}</link><guid isPermaLink="false">${esc(i.guid)}</guid><pubDate>${new Date(i.time).toUTCString()}</pubDate><description>${esc(i.html)}</description></item>`).join('\n')}
 </channel></rss>`;
@@ -39,7 +39,7 @@ function linkEarlier(days) {
   };
 }
 
-export async function buildSite(from, to, ref = {}) {
+export async function buildSite(from, to, ref = {}, ai = []) {
   const names = (await readdir(from)).filter((f) => /^\d{4}-\d\d-\d\d\.json$/.test(f)).sort().reverse();
   if (!names.length) throw new Error('게시할 브리핑이 없습니다.');
   const days = await Promise.all(names.map(async (f) => JSON.parse(await readFile(join(from, f), 'utf8'))));
@@ -70,7 +70,7 @@ export async function buildSite(from, to, ref = {}) {
   out.set('calendar.html', calendarPage(events, days[0].date));
   out.set('calendar.ics', toIcs(events, days[0].generatedAt));
   out.set('respond.html', respondPage());
-  for (const [name, body] of prepFiles()) out.set(name, body);
+  for (const [name, body] of aiFiles(ai, rss)) out.set(name, body);
   out.set('kev.json', JSON.stringify(ref.kev ?? []));
   out.set('eol.json', JSON.stringify(ref.eol ?? []));
   // 없는 주소는 경로 깊이를 알 수 없어 기준 주소를 박아 둔다.
@@ -118,6 +118,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const at = (p) => fileURLToPath(new URL(`../${p}`, import.meta.url));
   let ref = {};
   try { ref = JSON.parse(await readFile(at('data/reference.json'), 'utf8')); } catch (e) { if (e.code !== 'ENOENT') throw e; }
-  const days = await buildSite(at('briefings'), at('_site'), ref);
-  console.log(`웹사이트 생성: ${days.length}일치, 최신 ${days[0]}`);
+  // AI 기사 파일 하나가 깨져 있어도 나머지 사이트는 나오게 한다.
+  const ai = [];
+  for (const f of await readdir(at('ai-briefings')).catch(() => [])) if (/^\d{4}-\d\d-\d\d\.json$/.test(f)) {
+    try { ai.push(JSON.parse(await readFile(at(`ai-briefings/${f}`), 'utf8'))); } catch (e) { console.error(`AI 브리핑 ${f}을 읽지 못해 뺐습니다: ${e.message}`); }
+  }
+  const days = await buildSite(at('briefings'), at('_site'), ref, ai);
+  console.log(`웹사이트 생성: ${days.length}일치, 최신 ${days[0]}, AI 브리핑 ${ai.length}일치`);
 }

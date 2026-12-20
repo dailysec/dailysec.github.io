@@ -34,10 +34,22 @@ export const findCves = (s) => [...new Set((s.match(/CVE-\d{4}-\d{4,}/gi) ?? [])
 
 // 종합지에서 보안 기사를 고르는 말. 제목만 본다.
 const SECURITY = /해킹|해커|침해 ?사고|정보.{0,10}유출|유출.{0,8}정보|개인정보|랜섬웨어|악성코드|취약점|피싱|스미싱|사이버 ?(?:공격|보안|위협|침해|안보|범죄)|제로데이|디도스|정보보호|보안 ?(?:사고|점검|위협|패치|업데이트|관제|구멍)|백도어|스파이웨어|다크웹/;
-export const wanted = (source, i) => !(source.skip && new RegExp(source.skip, 'i').test(i.title)) && !(source.only && !SECURITY.test(i.title));
+const AI = /(?<![A-Za-z])(?:AI|AGI|LLM|sLM|GPT|HBM|NPU)(?![A-Za-z])|인공지능|챗GPT|거대 ?언어|생성형|파운데이션 모델|오픈AI|앤트로픽|클로드|제미나이|딥시크|엔비디아|코파일럿|휴머노이드|자율주행|\b(?:OpenAI|Anthropic|Claude|Gemini|DeepSeek|Qwen|Nvidia|Copilot)\b/;
+export const wanted = (source, i) => !(source.skip && new RegExp(source.skip, 'i').test(i.title)) && !(source.only && !(source.only === 'ai' ? AI : SECURITY).test(i.title));
+
+// Atom 피드를 RSS 모양으로 바꾼다. 주소가 속성에 있어 따로 읽는다.
+const atomParser = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: '@', processEntities: false, parseTagValue: false });
+const value = (v) => (v && typeof v === 'object' ? v['#text'] : v) ?? '';
+function fromAtom(xml) {
+  const feed = atomParser.parse(xml)?.feed;
+  return feed && { item: [feed.entry ?? []].flat().map((e) => {
+    const links = [e.link ?? []].flat();
+    return { title: value(e.title), link: (links.find((l) => (l['@rel'] ?? 'alternate') === 'alternate') ?? links[0])?.['@href'] ?? '', description: value(e.summary) || value(e.content), pubDate: e.published ?? e.updated };
+  }) };
+}
 
 export function parseRss(xml, source) {
-  const channel = parser.parse(xml)?.rss?.channel;
+  const channel = parser.parse(xml)?.rss?.channel ?? (/<feed[\s>]/.test(xml.slice(0, 2000)) ? fromAtom(xml) : null);
   if (!channel) throw new Error('RSS 형식이 아님');
   return [channel.item ?? []].flat().map((it) => {
     const title = toText(it.title);
@@ -67,7 +79,10 @@ export function parseKev(text, source) {
   }));
 }
 
-async function download(url) {
+// 한 번 실행하는 동안 보안과 AI가 함께 쓰는 피드는 한 번만 받는다.
+const got = new Map();
+const download = (url) => { if (!got.has(url)) got.set(url, fetchText(url)); return got.get(url); };
+async function fetchText(url) {
   let last;
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
