@@ -13,7 +13,8 @@ import { gist } from '../src/gist.js';
 import { incidentsPage } from '../src/tools.js';
 import { atHome, cases, company, group, periods } from '../src/report.js';
 import { csv } from '../src/report-page.js';
-import { label, productFiles } from '../src/products.js';
+import { productFiles } from '../src/products.js';
+import { label, productsOf } from '../src/vendors.js';
 import { buildSite } from '../src/site.js';
 
 const article = (title, n) => ({ source: 'S&P', region: '국내', weight: 0, title, link: `https://x.test/${n}?a=1&b=2`, summary: '요약 <b>', titleCves: title.match(/CVE-[\d-]+/g) ?? [], cves: title.match(/CVE-[\d-]+/g) ?? [], time: Date.parse('2026-01-01T00:00:00Z') + n * 86400e3 });
@@ -170,4 +171,6 @@ test('제품별 페이지: 이슈, 악용 취약점, 지원 종료일을 모으�
   assert.ok(!files.get('product-fortinet.html').includes('FortiOS 6.0'));
   assert.match(files.get('product-cisco.html'), /CVE-2026-1<\/a><\/th><td>Cisco IOS<\/td><td>2026-12-01<\/td><td>악용/);
   assert.equal(label(['fortinet', '포티넷']), '포티넷(Fortinet)');
+  const of = (title) => productsOf({ articles: [{ title }], cves: [] }).map((n) => n[0]);
+  assert.deepEqual([of('Cisco IOS and IOS XE 취약점'), of('iOS 27 업데이트'), of('가나다 해킹')], [['cisco'], ['apple'], []]);
 });

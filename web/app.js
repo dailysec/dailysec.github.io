@@ -309,14 +309,14 @@ if ($('#search')) {
     try { rows = await load(); } catch { $('#found').textContent = '검색 자료를 불러오지 못했습니다. 잠시 후 다시 입력해 주세요.'; return; }
     if (mine !== turn) return;
     const match = matcher(q);
-    const hits = rows.filter((r) => match([r.t, r.s, ...r.v, ...r.p].join(' ').toLowerCase()));
+    const hits = rows.filter((r) => match([r.t, r.s, r.g, ...r.v, ...r.p].join(' ').toLowerCase()));
     kevSearch(match, mine, () => turn);
     $('#found').textContent = hits.length ? '지난 브리핑 ' + `${hits.length}건${hits.length > 100 ? ' 중 100건 표시' : ''}` : '지난 브리핑에는 없습니다.';
     $('#results').replaceChildren(...hits.slice(0, 100).map((r) => {
       const li = document.createElement('li'), a = document.createElement('a'), p = document.createElement('p');
       a.href = `${r.d}.html#i-${r.i}`;
       a.textContent = r.t;
-      p.textContent = [r.d, r.l, r.c, r.o.join(', ')].join(' · ');
+      p.textContent = [r.d, r.l, r.c, r.g, r.o.join(', ')].filter(Boolean).join(' · ');
       li.append(a, p);
       return li;
     }));

@@ -3,24 +3,14 @@ import { OTHER } from './analyze.js';
 import { gist } from './gist.js';
 import { esc } from './render.js';
 import { DAY, URL_BASE, dayTime, ext, page, shortDate } from './pages.js';
-import { VENDORS, slug, vendorRe } from './vendors.js';
+import { VENDORS, issueText, label, productFile, slug, vendorRe } from './vendors.js';
 
 const CLASS = { 긴급: 'hi', 주의: 'mid', 참고: 'lo' };
 const lang = (s) => (/[가-힣]/.test(s) ? '' : ' lang="en"');
-const ODD = /^(?:에스에이피|넷위버|빔 백업|ms 오피스|노드js|몽고db)$/;
-const NAMES = { php: 'PHP', aws: 'AWS', f5: 'F5', sap: 'SAP', qnap: 'QNAP', vmware: 'VMware', sonicwall: 'SonicWall', sharepoint: 'SharePoint', github: 'GitHub', gitlab: 'GitLab', mongodb: 'MongoDB', mariadb: 'MariaDB', mysql: 'MySQL', postgresql: 'PostgreSQL', openssl: 'OpenSSL', moveit: 'MOVEit', wordpress: 'WordPress', solarwinds: 'SolarWinds', ahnlab: 'AhnLab', centos: 'CentOS', nginx: 'nginx', 'sql server': 'SQL Server' };
-// 화면에 쓸 이름. 우리말 표기가 있으면 영어 이름을 괄호로 붙인다.
-export function label(names) {
-  const en = NAMES[names[0]] ?? names[0].replace(/(^|[ -])([a-z])/g, (_, a, b) => a + b.toUpperCase());
-  const ko = names.find((n) => /^[가-힣 ]+$/.test(n) && !ODD.test(n));
-  return ko ? `${ko}(${en})` : en;
-}
-export const file = (names) => `product-${slug(names[0])}.html`;
 
 function collect(names, days, ref) {
   const re = vendorRe(names), today = dayTime(days[0].date);
-  const about = (i) => [...i.articles.map((a) => a.title), ...i.cves.map((c) => i.info?.[c]?.product ?? '')].join(' ');
-  const issues = days.flatMap((b) => b.issues.filter((i) => i.category !== OTHER && re.test(about(i))).map((i) => ({ i, date: b.date })));
+  const issues = days.flatMap((b) => b.issues.filter((i) => i.category !== OTHER && re.test(issueText(i))).map((i) => ({ i, date: b.date })));
   const kev = (ref.kev ?? []).filter((k) => re.test(k.p)).sort((a, b) => b.a.localeCompare(a.a));
   // 최근 반년 안에 끝났거나 일 년 안에 끝나는 버전.
   const near = (end) => end && dayTime(end) >= today - 183 * DAY && dayTime(end) <= today + 365 * DAY;
@@ -54,12 +44,12 @@ export function productFiles(days, ref) {
   const row = (p) => {
     const x = p.issues[0];
     const last = x ? `<a href="${x.date}.html#i-${esc(x.i.id)}"${lang(x.i.title)}>${esc(x.i.title.length > 60 ? `${x.i.title.slice(0, 60)}…` : x.i.title)}</a> <small>${shortDate(x.date)}</small>` : '-';
-    return `<tr data-text="${esc(p.names.join(' '))}"><th scope="row"><a href="${file(p.names)}">${esc(label(p.names))}</a></th><td>${p.urgent || '-'}</td><td>${p.issues.length || '-'}</td><td>${p.kev.length || '-'}</td><td>${last}</td></tr>`;
+    return `<tr data-text="${esc(p.names.join(' '))}"><th scope="row"><a href="${productFile(p.names)}">${esc(label(p.names))}</a></th><td>${p.urgent || '-'}</td><td>${p.issues.length || '-'}</td><td>${p.kev.length || '-'}</td><td>${last}</td></tr>`;
   };
   const index = page({ title: '제품별 | 보안 브리핑', tools: true, body: `<h1>제품별 보기</h1>
 <p>제품 하나의 최근 이슈, 실제 악용된 취약점, 지원 종료일을 한곳에서 봅니다. 쓰는 제품만 모아 보려면 <a href="my.html">내 점검</a>에 등록하세요.</p>
 <div class="tools js" hidden><label class="grow"><span class="vh">제품 이름</span><input id="prodq" type="search" placeholder="제품이나 제조사 이름" autocomplete="off"></label><span id="status" role="status"></span></div>
 <table class="prods"><thead><tr><th scope="col">제품</th><th scope="col">긴급</th><th scope="col">이슈</th><th scope="col">악용(CISA)</th><th scope="col">가장 최근 이슈</th></tr></thead><tbody>${sorted.map(row).join('')}</tbody></table>
 <p class="note">긴급과 이슈는 보관 중인 브리핑(최근 90일까지) 기준입니다. 목록에 없는 제품은 <a href="archive.html">검색</a>에서 찾으세요. 제품별 RSS 주소는 각 제품 화면에 있습니다.</p>` });
-  return [['products.html', index], ...all.map((p) => [file(p.names), productPage(p, days[0].date)])];
+  return [['products.html', index], ...all.map((p) => [productFile(p.names), productPage(p, days[0].date)])];
 }

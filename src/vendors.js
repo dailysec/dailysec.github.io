@@ -19,3 +19,18 @@ const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 // 시스코 장비의 운영체제 이름도 IOS라 애플의 iOS와 구분한다.
 const one = (w) => (w === 'ios' ? '(?<![a-z0-9]|cisco |cisco ios and |cisco ios, )ios(?![a-z0-9]| x[er])' : /^[\x00-\x7f]+$/.test(w) ? `(?<![a-z0-9])${escapeRe(w)}${w.length > 4 ? '' : '(?![a-z0-9])'}` : escapeRe(w));
 export const vendorRe = (names) => new RegExp(names.map(one).join('|'), 'i');
+
+const ODD = /^(?:에스에이피|넷위버|빔 백업|ms 오피스|노드js|몽고db)$/;
+const NAMES = { php: 'PHP', aws: 'AWS', f5: 'F5', sap: 'SAP', qnap: 'QNAP', vmware: 'VMware', sonicwall: 'SonicWall', sharepoint: 'SharePoint', github: 'GitHub', gitlab: 'GitLab', mongodb: 'MongoDB', mariadb: 'MariaDB', mysql: 'MySQL', postgresql: 'PostgreSQL', openssl: 'OpenSSL', moveit: 'MOVEit', wordpress: 'WordPress', solarwinds: 'SolarWinds', ahnlab: 'AhnLab', centos: 'CentOS', nginx: 'nginx', 'sql server': 'SQL Server' };
+// 화면에 쓸 이름. 우리말 표기가 있으면 영어 이름을 괄호로 붙인다.
+export function label(names) {
+  const en = NAMES[names[0]] ?? names[0].replace(/(^|[ -])([a-z])/g, (_, a, b) => a + b.toUpperCase());
+  const ko = names.find((n) => /^[가-힣 ]+$/.test(n) && !ODD.test(n));
+  return ko ? `${ko}(${en})` : en;
+}
+export const productFile = (names) => `product-${slug(names[0])}.html`;
+
+// 어느 제품 이야기인지 볼 때 읽는 글: 기사 제목과 CVE의 제품 이름.
+export const issueText = (i) => [...i.articles.map((a) => a.title), ...i.cves.map((c) => i.info?.[c]?.product ?? '')].join(' ');
+const ALL = VENDORS.map((names) => [names, vendorRe(names)]);
+export const productsOf = (i) => { const t = issueText(i); return ALL.filter(([, re]) => re.test(t)).map(([names]) => names); };

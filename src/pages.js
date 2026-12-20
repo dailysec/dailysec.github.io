@@ -4,7 +4,7 @@ import { CATEGORY_ORDER, OTHER, RULES, SCALE, THRESHOLD, byPriority } from './an
 import { action, conditions, excerpt, facts } from './facts.js';
 import { gist } from './gist.js';
 import { LEVELS, clip, count, esc, kst, others, summaryLine } from './render.js';
-import { VENDORS, slug } from './vendors.js';
+import { VENDORS, label, productFile, productsOf, slug } from './vendors.js';
 
 // 클라우드에서는 GitHub Pages에 설정된 주소를 받는다. 주소를 바꿔도 코드를 고칠 필요가 없다.
 export const URL_BASE = `${(process.env.SITE_URL || 'https://dailysec.github.io').replace(/^http:/, 'https:').replace(/\/+$/, '')}/`;
@@ -70,6 +70,7 @@ function issueCard(i, { b, earlier = [], byId = new Map() } = {}) {
   const links = [...bySource.values()].map((a) => ext(a.link, esc(a.source), ` title="${esc(a.title)}"`)).join(', ');
   const translate = lang(i.title) ? ext(`https://translate.google.com/?sl=en&tl=ko&op=translate&text=${encodeURIComponent(`${i.title}\n\n${summary}`)}`, '번역') : '';
   const short = gist(i);
+  const pages = i.category === OTHER ? [] : productsOf(i).slice(0, 4);
   const before = earlier.map((e) => `<a href="${e.date}.html#i-${esc(e.id)}">${shortDate(e.date)}</a>`).join(', ');
   const related = (i.related ?? []).map((id) => byId.get(id)).filter(Boolean);
   const score = i.points?.length ? `<details class="why"><summary>중요도 ${i.score}점: ${i.reasons.slice(0, 3).map(esc).join(' · ')}${i.reasons.length > 3 ? ` 외 ${i.reasons.length - 3}` : ''}</summary><ul>${i.points.map(([l, n]) => `<li>${esc(l)} <b>+${n}</b></li>`).join('')}</ul><p>${i.category === OTHER ? '업계 소식은 점수와 관계없이 참고로 둡니다.' : `${THRESHOLD.긴급}점 이상 긴급, ${THRESHOLD.주의}점 이상 주의입니다.`}</p></details>`
@@ -83,7 +84,7 @@ ${summary ? `<p class="sum"${lang(summary)}>${esc(summary)}</p>` : ''}
 ${cves.length ? `<ul class="cves">${cves.join('')}</ul>` : ''}
 ${related.length ? `<p class="rel">관련 이슈: ${related.map((r) => `<a href="#i-${esc(r.id)}"${lang(r.title)}>${esc(clip(r.title, 50))}</a>`).join(', ')}</p>` : ''}
 ${score}${originals}</div>
-<p class="meta">${[esc(i.category), links, translate, before && `이전 보도 ${before}`].filter(Boolean).map((x) => `<span>${x}</span>`).join('')}</p></article>`;
+<p class="meta">${[esc(i.category), links, translate, pages.length && `제품 ${pages.map((n) => `<a href="${productFile(n)}">${esc(label(n).replace(/\(.*\)$/, ''))}</a>`).join(', ')}`, before && `이전 보도 ${before}`].filter(Boolean).map((x) => `<span>${x}</span>`).join('')}</p></article>`;
 }
 
 const dueText = (due, date) => { const n = daysLeft(due, date); return n > 0 ? `${n}일 남음` : n === 0 ? '오늘까지' : '지남'; };

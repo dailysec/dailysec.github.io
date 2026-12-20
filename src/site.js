@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { OTHER, createMatcher } from './analyze.js';
 import { action, facts } from './facts.js';
+import { gist } from './gist.js';
 import { clip, count, esc } from './render.js';
 import { schedule, toIcs } from './reference.js';
 import { productFiles } from './products.js';
@@ -61,7 +62,7 @@ export async function buildSite(from, to, ref = {}) {
   out.set('404.html', page({ title: '없는 페이지 | 보안 브리핑', body: '<h1>없는 페이지입니다</h1><p>브리핑은 90일 동안 보관됩니다. <a href="./">최신 브리핑 보기</a></p>' })
     .replace("base-uri 'none'", `base-uri ${new URL(URL_BASE).origin}`).replace('<title>', `<base href="${esc(URL_BASE)}"><title>`));
   out.set('search.json', JSON.stringify(days.flatMap((b) => b.issues.map((i) => ({ d: b.date, i: i.id, l: i.level, c: i.category, t: i.title, s: clip(i.summary, 120), v: i.cves,
-    p: [...new Set(i.cves.map((c) => i.info?.[c]?.product).filter(Boolean))], o: i.sources })))));
+    p: [...new Set(i.cves.map((c) => i.info?.[c]?.product).filter(Boolean))], o: i.sources, g: gist(i) || undefined })))));
   // 나중에 채운 지난 날짜는 구독자에게 새 글로 보내지 않는다.
   const live = days.filter((b) => !b.backfilledAt);
   const list = (issues) => `<ul>${issues.map((i) => `<li>[${i.level}] <a href="${esc(i.articles[0].link)}">${esc(i.title)}</a></li>`).join('')}</ul>`;
