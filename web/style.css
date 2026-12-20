@@ -83,7 +83,7 @@ aside .check{display:flex;gap:8px;align-items:center;margin-top:10px}
 table{border-collapse:collapse;width:100%;font-size:15px}
 th,td{text-align:left;padding:8px 14px 8px 0;border-bottom:1px solid var(--line);vertical-align:top;font-weight:400}
 thead th{color:var(--sub);font-size:14px;white-space:nowrap}
-.days th,.kevs th,.kevs td:nth-child(n+3){white-space:nowrap}
+.days th,.kevs th,.kevs td:nth-child(n+3):not(:last-child){white-space:nowrap}
 td{font-variant-numeric:tabular-nums}
 .results{list-style:none;padding:0}
 .results li{padding:12px 0;border-bottom:1px solid var(--line)}
