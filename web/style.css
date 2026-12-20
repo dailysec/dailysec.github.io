@@ -157,7 +157,8 @@ h3{font-size:17px}
 .first dt{margin:0}.first dd{margin:0}
 td small,th small,.events small,.plain small,.kevtodo small{display:block;font-size:13px;color:var(--sub);font-weight:400}
 tbody th a{font-weight:500}
-.incidents td{white-space:nowrap}.incidents td:nth-child(5){white-space:normal;min-width:120px}
+.incidents tbody th{width:45%}.incidents th details{font-weight:400;font-size:14px}.incidents th summary{font-weight:400;padding:4px 0;color:var(--sub)}.incidents th ul{margin:4px 0 0;padding-left:18px}
+.incidents td{white-space:nowrap}.incidents td:nth-child(3){white-space:normal;min-width:88px}.incidents td:nth-child(5){white-space:normal;min-width:120px}
 #kevhits th,#kevhits td:nth-child(4){white-space:nowrap}
 .note{font-size:14px;color:var(--sub);max-width:52em}
 .row{display:flex;flex-wrap:wrap;gap:8px}

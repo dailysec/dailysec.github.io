@@ -9,7 +9,8 @@ import { schedule, slimEol, toIcs } from '../src/reference.js';
 import { parseList, zdnet } from '../src/archive.js';
 import { chains } from '../src/chains.js';
 import { gist } from '../src/gist.js';
-import { atHome, company, group, periods } from '../src/report.js';
+import { incidentsPage } from '../src/tools.js';
+import { atHome, cases, company, group, periods } from '../src/report.js';
 import { csv } from '../src/report-page.js';
 import { buildSite } from '../src/site.js';
 
@@ -79,6 +80,9 @@ test('리포트: 기간, 묶기, 국내외 구분, CSV', () => {
   const list = group([{ date: '2026-12-02', issues: [issue('a', ['C1'], 9), issue('b', ['C2'], 8)] }, { date: '2026-12-01', issues: [issue('c', ['C1', 'C2'], 7)] }], () => []);
   assert.deepEqual(list.map((g) => g.list.length), [2, 1]);
   const at = (title, summary = '', region = '국내') => atHome({ i: { title, summary, articles: [{ region }] } });
+  assert.ok(at('국내 화장품 쇼핑몰 해킹 정황…중국 해커 주장'));
+  assert.ok(at('NHN 자회사 와플랫도 해킹', '일본 계열사 테코러스에 이어 와플랫도 해킹됐다.'));
+  assert.ok(!at('NHN 일본 계열사 테코러스도 해킹'));
   assert.deepEqual([at('가나다몰 해킹'), at('일본 서점 해킹'), at('가나다 해킹', '미국 법인 서버가 뚫렸다.'), at('Acme breach', '', '해외')], [true, false, false, false]);
   const list2 = ['크레버스, 위탁업체 메타엠 해킹으로 개인정보 유출', '그린피스도 메타엠 해킹 피해', '메타엠 해킹 추가 공지', '소개팅 앱 아만다 해킹 피해 확대', '아만다, 비회원 정보까지 유출'].map((title) => ({ title, summary: '' }));
   const [c, ...others] = chains(list2);
@@ -119,4 +123,16 @@ test('영어 제목의 우리말 설명은 확인된 값만 쓰고, 취약한 �
 test('다른 회사 해킹의 여파로 피해를 본 회사를 그 회사와 합치지 않는다', () => {
   assert.equal(company('나이스정보통신 해킹 여파…온통대전 카드정보 유출'), '온통대전');
   assert.notEqual(company('NHN클라우드 해킹 여파 확산…페이코 606만명 유출'), 'NHN클라우드');
+});
+
+test('유출 사고 화면은 같은 회사의 후속 기사를 한 줄에 묶는다', () => {
+  const mk = (id, title) => ({ id, title, summary: '', category: '침해사고·유출', level: '주의', score: 5, cves: [], exploited: [], reasons: [], facts: { status: '피해 확인', flags: [], scale: null, leaked: [] }, articles: [{ title, link: 'https://a.kr/' + id, region: '국내' }] });
+  const days = [{ date: '2026-12-02', issues: [mk('b', '테이블오더 1위 티오더 해킹... 점주 계정 유출')] }, { date: '2026-12-01', issues: [mk('a', '티오더 해킹, 가맹점 비밀번호 유출'), mk('c', '풀무원 해킹, 개인정보 유출')] }];
+  const list = cases(days, () => []);
+  assert.equal(list.length, 2);
+  const html = incidentsPage(list);
+  assert.equal(html.split('<tr data-status').length - 1, 2);
+  assert.match(html, /이어진 소식 1건/);
+  assert.match(html, /2026-12-01\.html#i-a/);
+  assert.match(html, /2026-12-02\.html#i-b/);
 });

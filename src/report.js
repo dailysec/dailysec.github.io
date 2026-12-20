@@ -64,8 +64,10 @@ const ABROAD = /팬박스|부킹닷컴|깃허브|퍼플렉시티|파페치|네�
 const HOME = /국내|한국(?!고고)|개인정보보호위|개인정보위|KISA|한국인터넷진흥원|금융감독원|금감원|행안부|과기정통부|경찰청/;
 export function atHome({ i }) {
   if (!i.articles.some((a) => a.region === '국내') || i.articles.some((a) => a.region === '해외')) return false;
-  if (ABROAD.test(i.title)) return false;
-  const lead = sentences(i.summary ?? '').slice(0, 2).join(' ');
+  // 공격자의 국적이나 함께 언급된 해외 계열사는 피해를 본 곳이 아니다.
+  const attacker = /(?:중국|러시아|북한|이란)(?:[·,] ?(?:중국|러시아|북한|이란))* ?(?:해커|해킹|공격자)\S*/g;
+  if (ABROAD.test(i.title.replace(attacker, ''))) return false;
+  const lead = sentences(i.summary ?? '').slice(0, 2).join(' ').replace(attacker, '').replace(/(?:일본|미국|중국) 계열사/g, '');
   return !ABROAD.test(lead) || HOME.test(`${i.title} ${lead}`);
 }
 
@@ -93,7 +95,7 @@ export function subject(title) {
 }
 
 // 사고는 회사별로 한 건. 피해 규모가 나온 기사를 대표로 삼는다.
-function cases(days, earlier, from) {
+export function cases(days, earlier, from = '') {
   const size = (e) => (e.f.status === '해커 주장' ? 0 : e.f.scale?.n ?? 0), sure = (e) => (e.f.status === '피해 확인' ? 1 : 0);
   const out = [];
   for (const e of incidents(days, earlier).filter((x) => !PROMO.test(x.i.title)).sort((a, b) => sure(b) - sure(a) || size(b) - size(a) || byPriority(a.i, b.i))) {
@@ -104,7 +106,8 @@ function cases(days, earlier, from) {
     const home = atHome(e);
     const g = out.find((o) => (who.length >= 2 && who === o.who && home === o.home) || (n >= 1000 && n % 1000 && n === size(o)) || (name && o.name && (o.name.startsWith(name) || name.startsWith(o.name))) || (n >= 1000 && n === size(o) && o.title.startsWith(head))
       || quoted(e.i.title).some((w) => o.title.includes(w)) || quoted(o.title).some((w) => e.i.title.includes(w)));
-    if (!g) { out.push({ ...e, name, who, before, home, title: titleOf([{ i: e.i }]), leaked: new Set(e.f.leaked) }); continue; }
+    if (!g) { out.push({ ...e, name, who, before, home, title: titleOf([{ i: e.i }]), leaked: new Set(e.f.leaked), more: [] }); continue; }
+    g.more.push(e);
     for (const l of e.f.leaked) g.leaked.add(l);
     if (e.since < g.since) g.since = e.since;
     g.before ??= before;

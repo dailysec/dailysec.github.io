@@ -45,21 +45,25 @@ export function spreadList(list) {
   return `<dl class="spread">${list.map((c) => `<div><dt>${esc(c.vendor)} <small>함께 보도된 사고 ${c.victims.length}건</small></dt><dd><ul>${c.victims.map((x) => `<li>${link(x)} <small>${shortDate(x.e.date)}</small></li>`).join('')}</ul></dd></div>`).join('')}</dl>`;
 }
 
-export function incidentsPage(list, days = []) {
-  const wide = spread(list, days);
-  const rows = list.map(({ i, f, date, since, kr }) => {
-    const needs = f.leaked.filter((l) => GUIDE.some(([k]) => k === l));
-    return `<tr data-status="${f.status}" data-text="${esc([i.title, i.summary, ...i.articles.map((a) => a.title)].join(' ').toLowerCase())}"><td>${shortDate(date)}${since !== date ? `<small>${shortDate(since)}부터</small>` : ''}</td>
-<th scope="row"${lang(i.title)}><a href="${date}.html#i-${esc(i.id)}">${esc(i.title)}</a></th><td>${f.status}${f.flags.length ? `<small>${f.flags.join(', ')}</small>` : ''}</td><td>${f.scale ? `${esc(f.scale.text)}<small>${f.scale.basis}</small>` : '-'}</td>
-<td>${f.leaked.join(', ') || '-'}</td><td><a href="respond.html?leak=${encodeURIComponent(needs.join(','))}#me">대처법</a></td></tr>`;
+// list: 회사별로 합친 사고(report.js의 cases). 가장 최근에 보도된 것부터 보인다.
+export function incidentsPage(list, wide = []) {
+  const last = (e) => [e.date, ...e.more.map((x) => x.date)].sort().at(-1);
+  const rows = [...list].sort((a, b) => last(b).localeCompare(last(a))).map((e) => {
+    const { i, f, since, leaked, more } = e, date = last(e);
+    const follow = [...more].sort((a, b) => b.date.localeCompare(a.date));
+    const needs = leaked.filter((l) => GUIDE.some(([k]) => k === l));
+    return `<tr data-status="${f.status}" data-home="${e.home ? 1 : 0}" data-text="${esc([e, ...more].flatMap((x) => [x.i.title, x.i.summary, ...x.i.articles.map((a) => a.title)]).join(' ').toLowerCase())}"><td>${shortDate(date)}${since !== date ? `<small>${shortDate(since)}부터</small>` : ''}</td>
+<th scope="row"${lang(i.title)}><a href="${e.date}.html#i-${esc(i.id)}">${esc(i.title)}</a>${follow.length ? `<details><summary>이어진 소식 ${follow.length}건</summary><ul>${follow.map((x) => `<li><a href="${x.date}.html#i-${esc(x.i.id)}"${lang(x.i.title)}>${esc(x.i.title)}</a> <small>${shortDate(x.date)}</small></li>`).join('')}</ul></details>` : ''}</th><td>${f.status}${f.flags.length ? `<small>${f.flags.join(', ')}</small>` : ''}</td><td>${f.scale ? `${esc(f.scale.text)}<small>${f.scale.basis}</small>` : '-'}</td>
+<td>${leaked.join(', ') || '-'}</td><td><a href="respond.html?leak=${encodeURIComponent(needs.join(','))}#me">대처법</a></td></tr>`;
   });
   return page({ title: '유출 사고 | 보안 브리핑', current: 'incidents.html', tools: true, body: `<h1>유출 사고 현황</h1>
 <p>브리핑에 나온 해킹·정보 유출 사고를 모았습니다. 이용 중인 서비스가 있는지 찾아보고, 있으면 대처법을 확인하세요.</p>
 <div class="tools js" hidden><label class="grow"><span class="vh">회사나 서비스 이름</span><input id="incq" type="search" placeholder="회사나 서비스 이름" autocomplete="off"></label>
+<label>지역 <select id="inch"><option value="">전체</option><option value="1">국내</option><option value="0">해외</option></select></label>
 <label>상태 <select id="incs"><option value="">전체</option><option>피해 확인</option><option>의심·조사 중</option><option>해커 주장</option></select></label><span id="status" role="status"></span></div>
 ${wide.length ? `<details class="chain"><summary>한 업체에서 여러 곳으로 번진 사고 ${wide.length}건</summary><p class="fine">아래 업체를 쓰거나 업무를 맡겼다면 영향을 받았는지 확인하세요. 기사 제목과 소개문에 업체 이름이 함께 나온 사고를 자동으로 묶었습니다.</p>${spreadList(wide)}</details>` : ''}
 ${rows.length ? table(['보도일', '사고', '상태', '규모', '유출 항목', '이용자'], rows, 'incidents') : '<p>기록된 사고가 없습니다.</p>'}
-<p class="note">기사 제목과 소개문을 규칙으로 읽은 결과라 빠지거나 틀릴 수 있습니다. 여기에 없다고 유출되지 않았다는 뜻은 아닙니다. 유출 항목이 비어 있으면 기사 원문과 회사 공지를 확인하세요.</p>` });
+<p class="note">기사 제목과 소개문을 규칙으로 읽은 결과라 빠지거나 틀릴 수 있습니다. 여기에 없다고 유출되지 않았다는 뜻은 아닙니다. 같은 회사의 후속 기사는 자동으로 한 줄에 묶고, 국내와 해외도 제목으로 나눕니다. 유출 항목이 비어 있으면 기사 원문과 회사 공지를 확인하세요.</p>` });
 }
 
 export function calendarPage(events, today) {

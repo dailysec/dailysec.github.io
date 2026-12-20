@@ -212,11 +212,12 @@ const filterRows = (rows, test, empty) => {
 };
 if ($('#incq')) {
   const run = () => {
-    const match = matcher($('#incq').value), s = $('#incs').value;
-    filterRows($$('.incidents tbody tr'), (r) => match(r.dataset.text) && (!s || r.dataset.status === s), '이 기록에는 없습니다. 유출되지 않았다는 뜻은 아니니 회사 공지도 확인하세요.');
+    const match = matcher($('#incq').value), s = $('#incs').value, h = $('#inch').value;
+    filterRows($$('.incidents tbody tr'), (r) => match(r.dataset.text) && (!s || r.dataset.status === s) && (!h || r.dataset.home === h), '이 기록에는 없습니다. 유출되지 않았다는 뜻은 아니니 회사 공지도 확인하세요.');
   };
   $('#incq').addEventListener('input', run);
   $('#incs').addEventListener('change', run);
+  $('#inch').addEventListener('change', run);
 }
 
 if ($('#evt')) {

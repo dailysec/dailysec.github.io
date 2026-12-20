@@ -6,8 +6,9 @@ import { OTHER, createMatcher } from './analyze.js';
 import { action, facts } from './facts.js';
 import { clip, count, esc } from './render.js';
 import { schedule, toIcs } from './reference.js';
+import { cases } from './report.js';
 import { reportFiles } from './report-page.js';
-import { calendarPage, headline, incidents, incidentsPage, myPage, respondPage } from './tools.js';
+import { calendarPage, headline, incidents, incidentsPage, myPage, respondPage, spread } from './tools.js';
 import { VENDORS, slug, vendorRe } from './vendors.js';
 import { DAY, URL_BASE, aboutPage, archivePage, dayPage, dayTime, page, shortDate, trendsPage } from './pages.js';
 
@@ -48,7 +49,7 @@ export async function buildSite(from, to, ref = {}) {
   for (const [name, body] of reportFiles(days, earlier, ref, events)) out.set(name, body);
   out.set('about.html', aboutPage(days[0]));
   out.set('my.html', myPage(ref));
-  out.set('incidents.html', incidentsPage(incidents(days, earlier), days));
+  out.set('incidents.html', incidentsPage(cases(days, earlier), spread(incidents(days, earlier), days)));
   out.set('calendar.html', calendarPage(events, days[0].date));
   out.set('calendar.ics', toIcs(events, days[0].generatedAt));
   out.set('respond.html', respondPage());
