@@ -2,6 +2,7 @@
 import { dailyCharts, miniChart } from './chart.js';
 import { CATEGORY_ORDER, OTHER, RULES, SCALE, THRESHOLD, byPriority } from './analyze.js';
 import { action, conditions, excerpt, facts } from './facts.js';
+import { gist } from './gist.js';
 import { LEVELS, clip, count, esc, kst, others, summaryLine } from './render.js';
 import { VENDORS, slug } from './vendors.js';
 
@@ -68,6 +69,7 @@ function issueCard(i, { b, earlier = [], byId = new Map() } = {}) {
   for (const a of i.articles) if (!bySource.has(a.source)) bySource.set(a.source, a);
   const links = [...bySource.values()].map((a) => ext(a.link, esc(a.source), ` title="${esc(a.title)}"`)).join(', ');
   const translate = lang(i.title) ? ext(`https://translate.google.com/?sl=en&tl=ko&op=translate&text=${encodeURIComponent(`${i.title}\n\n${summary}`)}`, '번역') : '';
+  const short = gist(i);
   const before = earlier.map((e) => `<a href="${e.date}.html#i-${esc(e.id)}">${shortDate(e.date)}</a>`).join(', ');
   const related = (i.related ?? []).map((id) => byId.get(id)).filter(Boolean);
   const score = i.points?.length ? `<details class="why"><summary>중요도 ${i.score}점: ${i.reasons.slice(0, 3).map(esc).join(' · ')}${i.reasons.length > 3 ? ` 외 ${i.reasons.length - 3}` : ''}</summary><ul>${i.points.map(([l, n]) => `<li>${esc(l)} <b>+${n}</b></li>`).join('')}</ul><p>${i.category === OTHER ? '업계 소식은 점수와 관계없이 참고로 둡니다.' : `${THRESHOLD.긴급}점 이상 긴급, ${THRESHOLD.주의}점 이상 주의입니다.`}</p></details>`
@@ -75,7 +77,7 @@ function issueCard(i, { b, earlier = [], byId = new Map() } = {}) {
   const originals = `<details class="src"><summary>${i.articles.length > 1 ? `묶은 기사 ${i.articles.length}건` : '기사 정보'}</summary><ul>${i.articles.map((a) => `<li>${ext(a.link, esc(a.title))} <small>${esc(a.source)} · ${kst(a.time, { month: 'numeric', day: 'numeric' })} · ${ext(`https://web.archive.org/web/${new Date(a.time).toISOString().slice(0, 10).replace(/-/g, '')}/${a.link}`, '보관본 찾기')}</small></li>`).join('')}</ul></details>`;
   return `<article class="issue ${CLASS[i.level]}" id="i-${esc(i.id)}" data-level="${i.level}" data-cat="${esc(i.category)}" data-who="${todo?.who ?? ''}" data-kr="${i.articles.some((a) => a.region === '국내') ? 1 : 0}" data-new="${late ? 1 : 0}" data-todo="${esc(todo?.text ?? '')}" data-text="${esc(text)}">
 <h3${lang(i.title)}>${ext(i.articles[0].link, esc(i.title))}</h3>
-<p class="badges">${badges}</p>
+${short ? `<p class="gist">${esc(short)}</p>\n` : ''}<p class="badges">${badges}</p>
 ${summary ? `<p class="sum"${lang(summary)}>${esc(summary)}</p>` : ''}
 <div class="more">${todo ? `<p class="todo"><b>${todo.who}</b> ${esc(todo.text)}</p>` : ''}
 ${cves.length ? `<ul class="cves">${cves.join('')}</ul>` : ''}

@@ -8,6 +8,7 @@ import { analyze } from '../src/analyze.js';
 import { schedule, slimEol, toIcs } from '../src/reference.js';
 import { parseList, zdnet } from '../src/archive.js';
 import { chains } from '../src/chains.js';
+import { gist } from '../src/gist.js';
 import { atHome, company, group, periods } from '../src/report.js';
 import { csv } from '../src/report-page.js';
 import { buildSite } from '../src/site.js';
@@ -101,4 +102,21 @@ test('일정: 정기 패치 날짜, 지원 종료, 조치 기한, 달력 파일'
   assert.equal(ics.match(/BEGIN:VEVENT/g).length, 7);
   assert.equal(new Set(ics.replace(/\r\n /g, '').match(/UID:.*/g)).size, 7);
   assert.deepEqual(schedule({ today: '2026-12-20', days: 10 }), []);
+});
+
+test('영어 제목의 우리말 설명은 확인된 값만 쓰고, 취약한 제품이 아닌 회사는 적지 않는다', () => {
+  const v = (title, more = {}) => gist({ title, category: '취약점·패치', cves: [], exploited: [], reasons: [], ...more });
+  assert.equal(v('SonicWall Fixes SMA 1000 Flaw After Suspected Attacks'), '소닉월 취약점, 패치 나옴');
+  assert.equal(v('Google Finds Critical Linux Kernel Flaw', { exploited: ['x'] }), '리눅스 취약점, 실제 공격에 쓰인 것 확인');
+  assert.equal(v('Cisco Finesse Server-Side Request Forgery Vulnerability'), '');
+  assert.equal(v('Apache Warns of Critical Submarine Vulnerability With No Patch Planned'), '');
+  assert.equal(v('소닉월 취약점 패치'), '');
+  const b = (title) => gist({ title, category: '침해사고·유출', facts: { status: '피해 확인', scale: { text: '1,450만명', basis: '발표 기준' } } });
+  assert.equal(b('Abbott Data Breach Impacts 14.5 Million People'), 'Abbott 해킹·유출 사고, 피해 확인, 1,450만명(발표 기준)');
+  assert.equal(b('Japanese cybersecurity giant Confirms Breach'), '');
+});
+
+test('다른 회사 해킹의 여파로 피해를 본 회사를 그 회사와 합치지 않는다', () => {
+  assert.equal(company('나이스정보통신 해킹 여파…온통대전 카드정보 유출'), '온통대전');
+  assert.notEqual(company('NHN클라우드 해킹 여파 확산…페이코 606만명 유출'), 'NHN클라우드');
 });

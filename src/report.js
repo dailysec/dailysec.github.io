@@ -70,9 +70,10 @@ export function atHome({ i }) {
 }
 
 // 제목 맨 앞에 나오는 회사 이름. 같은 회사의 후속 기사를 한 사고로 묶는 데 쓴다.
-const GENERIC = /^(?:\d.*|또|랜섬웨어|해킹.*|다크웹.*|개인정보.*|고객.*|회원.*|글로벌|온라인|국내|해외|정부|금융.*|은행|사이버.*|보안.*|서버|홈페이지|플랫폼|게임.*|조직|데이터|이용자.*|공급망|the|hackers?|attackers?|data|breach|cyber.*|ransomware|new|fake|medical|british|polish|five|over|us)$/i;
+const GENERIC = /^(?:\d.*|또|랜섬웨어|해킹.*|다크웹.*|개인정보.*|고객.*|회원.*|글로벌|온라인|국내|해외|정부|금융.*|은행|사이버.*|보안.*|서버|홈페이지|플랫폼|게임.*|조직|데이터|이용자.*|공급망|the|hackers?|attackers?|data|breach|cyber.*|ransomware|new|fake|medical|british|polish|japan.*|canad.*|german.*|greece|texas|thai|five|over|us)$/i;
 export function company(title) {
-  const words = clean(title).replace(/^\[[^\]]*\]\s*/, '').split(/[\s,，…·‘’“”"'()]+|\.{2,}/).filter(Boolean);
+  // 'A 해킹 여파로 B…'에서 사고를 당한 곳은 B다.
+  const words = clean(title).replace(/^\[[^\]]*\]\s*/, '').replace(/^\S+ 해킹 여파\S*/, (all) => all.split(/…|\.{2,}/).slice(1).join(' ')).split(/[\s,，…·‘’“”"'()]+|\.{2,}/).filter(Boolean);
   const w = words.slice(0, 4).find((x) => !GENERIC.test(x) && !ABROAD.test(x));
   const name = w?.replace(/(?:에서|은|는|을|를|의|도)$/u, '') ?? '';
   return name.length >= (korean(name) ? 4 : 5) ? name : '';
@@ -80,6 +81,16 @@ export function company(title) {
 
 // 따옴표로 묶은 서비스 이름. 이름이 짧아 company()가 놓치는 것을 잡는다.
 const quoted = (title) => [...title.matchAll(/(?<!도구 ?|웜 ?|조직 ?)[‘“'"]([가-힣A-Za-z]{2,10})[’”'"]/g)].map((m) => m[1]).filter((w) => !GENERIC.test(w) && !/^(?:비상|이름|고객번호|외부시스템)$/.test(w));
+
+// '티오더 해킹', 'LF몰, 외부…'처럼 사고를 당한 쪽으로 쓰인 이름. 다른 회사로 번진 원인으로 나온 이름은 뺀다.
+export function subject(title) {
+  const t = clean(title).replace(/^\[[^\]]*\]\s*/, '');
+  for (const m of t.matchAll(/([A-Za-z0-9가-힣]{2,12})(?:,| (?:또 )?(?:해킹|개인정보|침해|사이버))(?! ?(?:여파|사고 여파))/g)) {
+    if (GENERIC.test(m[1]) || /위탁 ?업체 $|[가-힣]도 $/.test(t.slice(0, m.index)) || /^(?:.*(?:업체|기업|플랫폼|기관|정보|번호|시스템|서버|그룹|임직원|잇단|미국|일본|추가|덮친|서비스|유출|클라우드|리전|해커|사고|피해|[명건곳만])|[\d]+.*)$/.test(m[1])) continue;
+    return m[1].replace(/(?:에서|은|는|을|를|의|도)$/u, '').toLowerCase();
+  }
+  return '';
+}
 
 // 사고는 회사별로 한 건. 피해 규모가 나온 기사를 대표로 삼는다.
 function cases(days, earlier, from) {
@@ -89,9 +100,11 @@ function cases(days, earlier, from) {
     const name = company(e.i.title).toLowerCase(), before = earlier(e.i).map((x) => x.date).filter((d) => d < from).sort()[0];
     // 표기가 조금 달라도(롯데온, 롯데ON) 앞 글자와 피해 규모가 같으면 같은 사고로 본다.
     const head = clean(e.i.title).slice(0, 2), n = size(e);
-    const g = out.find((o) => (name && o.name && (o.name.startsWith(name) || name.startsWith(o.name))) || (n >= 1000 && n === size(o) && o.title.startsWith(head))
+    const who = subject(e.i.title);
+    const home = atHome(e);
+    const g = out.find((o) => (who.length >= 2 && who === o.who && home === o.home) || (n >= 1000 && n % 1000 && n === size(o)) || (name && o.name && (o.name.startsWith(name) || name.startsWith(o.name))) || (n >= 1000 && n === size(o) && o.title.startsWith(head))
       || quoted(e.i.title).some((w) => o.title.includes(w)) || quoted(o.title).some((w) => e.i.title.includes(w)));
-    if (!g) { out.push({ ...e, name, before, home: atHome(e), title: titleOf([{ i: e.i }]), leaked: new Set(e.f.leaked) }); continue; }
+    if (!g) { out.push({ ...e, name, who, before, home, title: titleOf([{ i: e.i }]), leaked: new Set(e.f.leaked) }); continue; }
     for (const l of e.f.leaked) g.leaked.add(l);
     if (e.since < g.since) g.since = e.since;
     g.before ??= before;

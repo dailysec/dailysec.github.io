@@ -57,6 +57,7 @@ h2.hi{color:var(--hi)}h2.mid{color:var(--mid)}h2.lo{color:var(--lo)}
 .issue h3 a{color:var(--ink);text-decoration:none}
 .issue h3 a:hover{text-decoration:underline}
 .issue p{margin:6px 0 0}
+.issue .gist{margin-top:3px;font-size:15px;color:var(--sub)}
 .sum{max-width:44em}
 .why,.meta,.cves{font-size:14px;color:var(--sub)}
 .why b{color:var(--ink);font-weight:600;margin-right:4px}
