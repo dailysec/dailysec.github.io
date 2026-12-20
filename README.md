@@ -89,7 +89,7 @@ Unregister-ScheduledTask -TaskName SecurityBriefing
 
 ## 클라우드 실행과 웹페이지
 
-GitHub Actions가 매일 07:37, 12:37, 17:37(한국 시간)에 그날 브리핑을 갱신해 https://dailysec.github.io/ 에 게시합니다.
+GitHub Actions가 세 시간마다(한국 시간 00:23부터 21:23까지 하루 8번) 그날 브리핑을 갱신해 https://dailysec.github.io/ 에 게시합니다.
 GitHub 사정으로 늦어질 수 있습니다.
 
 - 구독: `feed.xml`(매일 브리핑), `urgent.xml`(긴급 이슈), `domestic.xml`(국내), `sector.xml`(금융·공공), `vulns.xml`(취약점), `feeds/제품.xml`
