@@ -15,7 +15,7 @@ a{color:var(--link);text-underline-offset:3px}
 .bar a{color:#fff;text-decoration:none}
 .bar :focus-visible{outline-color:#fff;outline-offset:-3px}
 .brand{font-weight:700;font-size:18px}
-.bar nav{display:flex;gap:4px;margin-left:-10px}
+.bar nav{display:flex;flex-wrap:wrap;gap:0 4px;margin-left:-10px}
 .bar nav a{padding:10px;font-size:15px;color:#cfdde2;white-space:nowrap}
 .bar nav a:hover{color:#fff}
 .bar nav [aria-current]{color:#fff;box-shadow:inset 0 -3px #fff}
@@ -140,6 +140,43 @@ button[aria-pressed=true]:not(.levels button){background:var(--ink);color:var(--
 kbd{font:600 13px/1 ui-monospace,Consolas,monospace;background:var(--soft);border:1px solid var(--line);border-radius:4px;padding:2px 6px}
 .feeds{display:flex;flex-wrap:wrap;gap:4px 16px}
 h3{font-size:17px}
+.first{background:var(--soft);border-radius:8px;padding:14px 18px;margin:0 0 20px}
+.first h2{font-size:17px;margin:0 0 4px}
+.first dl{margin:0}
+.first dl>div{display:grid;grid-template-columns:130px minmax(0,1fr);gap:0 14px;padding:4px 0}
+.first dt{margin:0}.first dd{margin:0}
+td small,th small,.events small,.plain small,.kevtodo small{display:block;font-size:13px;color:var(--sub);font-weight:400}
+tbody th a{font-weight:500}
+.incidents td{white-space:nowrap}.incidents td:nth-child(5){white-space:normal;min-width:120px}
+#kevhits th,#kevhits td:nth-child(4){white-space:nowrap}
+.note{font-size:14px;color:var(--sub);max-width:52em}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.panel{border:1px solid var(--line);border-radius:8px;padding:14px 18px;margin:14px 0}
+.panel>h2{margin:0 0 8px}
+.panel fieldset{border:0;padding:0;margin:14px 0}
+.panel legend{font-weight:600;padding:0}
+.panel input[type=datetime-local]{width:auto;max-width:100%}
+.check{display:flex;gap:8px;align-items:flex-start;padding:5px 0}
+.check input{flex:none;width:18px;height:18px;margin:4px 0 0}
+.tools .check{align-items:center}.tools .check input{margin:0}
+.asset{border-top:2px solid var(--line);padding:14px 0 18px}
+.assethead{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.assethead h2{margin:0}
+.asset p{margin:8px 0}
+.asset button,.asset select,#tasks select,#tasks input{min-height:34px;padding:3px 10px;font-size:14px;max-width:100%}
+.kevtodo,.plain{list-style:none;margin:8px 0;padding:0}
+.kevtodo li{display:flex;gap:10px;padding:4px 0;border-bottom:1px solid var(--line)}
+.plain li{padding:5px 0}
+.sumline{font-weight:600}
+.late,.late b{color:var(--hi)!important}
+.events{list-style:none;margin:0;padding:0}
+.events li{display:grid;grid-template-columns:84px minmax(0,1fr);gap:0 12px;padding:9px 0;border-bottom:1px solid var(--line)}
+.events time{font-variant-numeric:tabular-nums}
+.checks{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:0 40px}
+h4{font-size:16px;margin:16px 0 4px}
+.picks{display:flex;flex-wrap:wrap;gap:8px}
+.guide h3{margin:18px 0 4px}.guide ul{margin:0;padding-left:22px}
+#cve .facts div{display:grid;grid-template-columns:150px minmax(0,1fr);gap:0 12px}
 @media(prefers-contrast:more){:root{--sub:var(--ink);--line:var(--ink)}.b,.levels button{box-shadow:inset 0 0 0 1px currentColor}}
 @media(forced-colors:active){.b,.tag,.todo{border:1px solid}}
 
@@ -151,6 +188,8 @@ h1{font-size:26px}
 @media(max-width:560px){
 .bar .wrap{padding-top:8px}
 .brand{width:100%}
+.bar nav{flex-wrap:wrap;margin-bottom:4px}.bar nav a{padding:8px 10px}
+.first dl>div,#cve .facts div{grid-template-columns:minmax(0,1fr)}
 .tools label:not(.grow){flex:1 1 130px}
 .tools label select{width:100%;min-width:0}
 .pair{flex:1 1 100%}.pair label{flex:1!important}
@@ -162,5 +201,11 @@ table{display:block;overflow-x:auto}
 svg text{font-size:22px}
 svg .minor{display:none}
 td:last-child:not(:nth-child(2)){min-width:120px}
+:is(.incidents,.law,#tasks table),:is(.incidents,.law,#tasks table) :is(tbody,tr,th,td){display:block;border:0;padding:0;min-width:0!important}
+:is(.incidents,.law,#tasks table) thead{display:none}
+:is(.incidents,.law,#tasks table) tr{padding:12px 0;border-bottom:1px solid var(--line)}
+.incidents td small{display:inline;margin-left:8px}
+:is(.incidents,.law) tbody th{font-weight:600}
+#tasks td{margin-top:6px!important}#tasks :is(select,input){width:100%}
 }
 @media print{.bar,.tools,aside,.skip{display:none}.cols{display:block}body{font-size:12px}}

@@ -34,8 +34,8 @@ const distance = (a, b) => {
 };
 const describe = (w) => {
   const group = ALIASES.find((g) => g.includes(w));
-  if (group) return `${w}: ${group.filter((x) => x !== w).slice(0, 4).join(', ')}도 함께 찾습니다.`;
-  const near = w.length >= 4 && ALIASES.flat().find((x) => x.length >= 4 && Math.abs(x.length - w.length) <= 2 && distance(x, w) <= (w.length > 6 ? 2 : 1));
+  if (group?.length > 1) return `${w}: ${group.filter((x) => x !== w).slice(0, 4).join(', ')}도 함께 찾습니다.`;
+  const near = !group && w.length >= 4 && ALIASES.flat().find((x) => x.length >= 4 && Math.abs(x.length - w.length) <= 2 && distance(x, w) <= (w.length > 6 ? 2 : 1));
   return near ? `${w}: 혹시 ${near}인가요?` : '';
 };
 
@@ -73,7 +73,7 @@ const STATES = ['확인함', '조치 예정', '조치 완료', '해당 없음'];
 const loadMarks = () => {
   try {
     const all = JSON.parse(store.get('marks') || '{}');
-    return Object.fromEntries(Object.entries(all).filter(([, m]) => STATES.includes(m?.s) && m.at > Date.now() - 120 * 86400e3));
+    return Object.fromEntries(Object.entries(all).filter(([, m]) => STATES.includes(m?.s) && (m.s === '조치 예정' || m.at > Date.now() - 120 * 86400e3)));
   } catch { return {}; }
 };
 
@@ -121,6 +121,13 @@ if ($('#q')) {
       el.classList.toggle('watched', hit);
       if (hit) watched.add(el);
     }
+    const mine = issues.filter((i) => watched.has(i));
+    if ($('#mystate') && words.length) {
+      const a = document.createElement('a'), more = document.createElement('a');
+      more.href = 'my.html'; more.textContent = '내 점검 보기';
+      if (mine.length) { a.href = `#${mine[0].id}`; a.textContent = mine[0].querySelector('h3').textContent; }
+      $('#mystate').replaceChildren(...(mine.length ? [`오늘 관련 이슈 ${mine.length}건: `, a] : ['오늘은 관련 이슈가 없습니다.']), ' · ', more);
+    }
     $('#known').textContent = typed.map(describe).filter(Boolean).slice(0, 4).join(' ');
     $('#only').disabled = !watched.size;
     $('#watchcount').textContent = !words.length ? '' : watched.size ? `관련 이슈 ${watched.size}건` : '이 날은 관련 이슈가 없습니다.';
@@ -150,7 +157,7 @@ if ($('#q')) {
     el.classList.toggle('marked', Boolean(select.value));
     select.addEventListener('change', () => {
       const id = idOf(el);
-      if (select.value) marks[id] = { s: select.value, t: el.querySelector('h3').textContent.slice(0, 120), d: date, at: Date.now() };
+      if (select.value) marks[id] = { ...marks[id], s: select.value, t: el.querySelector('h3').textContent.slice(0, 120), d: date, at: Date.now() };
       else delete marks[id];
       store.set('marks', JSON.stringify(marks));
       el.classList.toggle('marked', Boolean(select.value));
@@ -202,7 +209,7 @@ document.addEventListener('keydown', (e) => {
   if (store.get('keys') === 'off' || e.ctrlKey || e.metaKey || e.altKey || e.isComposing || e.target.closest?.('input,select,textarea,[contenteditable]')) return;
   // 한글 입력 상태에서도 같은 자판으로 동작하게 글자 대신 자판 위치를 본다.
   const key = e.key === '/' ? '/' : /^(?:Key|Digit|Numpad)(\w)$/.exec(e.code)?.[1].toLowerCase();
-  const go = { t: './', s: 'archive.html', d: 'trends.html' }[key];
+  const go = { t: './', m: 'my.html', s: 'archive.html', d: 'trends.html' }[key];
   if (key === '/') { e.preventDefault(); ($('#q') ?? $('#search'))?.focus(); }
   else if (go) location.href = go;
   else self.dayKeys?.[key]?.();
@@ -233,20 +240,73 @@ if ($('#q')) {
   }
 }
 
+const make = (tag, text, props = {}) => Object.assign(document.createElement(tag), text === undefined ? {} : { textContent: text }, props);
+const getJson = (url) => fetch(url, { referrerPolicy: 'no-referrer' }).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
+const nvdLink = (c) => make('a', c, { href: `https://nvd.nist.gov/vuln/detail/${c}`, rel: 'noopener noreferrer' });
+let kevList;
+const loadKev = () => (kevList ??= getJson('kev.json').catch((e) => { kevList = undefined; throw e; }));
+const kevTable = (rows) => {
+  const t = make('table'), head = make('tr'), body = make('tbody');
+  head.append(...['CVE', '제품', '취약점', '목록 추가', '랜섬웨어'].map((x) => make('th', x, { scope: 'col' })));
+  t.append(make('thead'), body);
+  t.tHead.append(head);
+  for (const k of rows) {
+    const tr = make('tr'), th = make('th', undefined, { scope: 'row' });
+    th.append(nvdLink(k.c));
+    tr.append(th, make('td', k.p), make('td', k.n, { lang: 'en' }), make('td', k.a), make('td', k.r ? '악용' : '-'));
+    body.append(tr);
+  }
+  return t;
+};
+
 if ($('#search')) {
+  const kevSearch = async (match, mine, turn) => {
+    let rows = [];
+    try { rows = (await loadKev()).filter((k) => match(`${k.c} ${k.p} ${k.n}`.toLowerCase())); } catch { /* 지난 브리핑 결과만 보인다 */ }
+    if (mine !== turn()) return;
+    $('#kevhits').replaceChildren(...(rows.length ? [make('h2', `실제 악용된 취약점 ${rows.length}건${rows.length > 30 ? ' 중 최근 30건' : ''}`), kevTable(rows.slice(0, 30))] : []));
+  };
+  // CVE 번호를 끝까지 입력했을 때만, 잠시 기다렸다가 조회한다.
+  let timer;
+  const lookup = (q, mine, turn) => {
+    clearTimeout(timer);
+    const id = /^cve-\d{4}-\d{4,7}$/i.test(q) ? q.toUpperCase() : '';
+    $('#cve').replaceChildren();
+    if (!id) return;
+    timer = setTimeout(async () => {
+      $('#cve').replaceChildren(make('p', `${id} 조회 중…`));
+      const [record, epss, kev, lib, cond] = await Promise.all([getJson(`https://cveawg.mitre.org/api/cve/${id}`).catch((e) => ({ error: e.message })),
+        getJson(`https://api.first.org/data/v1/epss?cve=${id}`).then((r) => r.data?.[0]?.epss, () => undefined), loadKev().catch(() => []), import('./lib/enrich.js'), import('./lib/facts.js')]);
+      if (mine !== turn()) return;
+      const box = make('section', undefined, { className: 'panel' }), title = make('h2');
+      title.append(nvdLink(id));
+      box.append(title);
+      if (record.error) { box.append(make('p', record.error === '404' ? '아직 공개되지 않았거나 없는 번호입니다.' : 'CVE.org에서 정보를 받지 못했습니다. 잠시 후 다시 시도하세요.')); $('#cve').replaceChildren(box); return; }
+      const d = lib.parseCve(record), hit = kev.find((k) => k.c === id);
+      const rows = [['제품', [d.product, d.versions].filter(Boolean).join(' ')], ['실제 악용', hit ? `CISA가 확인(${hit.a})${hit.r ? ', 랜섬웨어에 악용' : ''}` : 'CISA 목록에 없음'], ['CVSS', d.cvss], ['30일 내 악용 예측', epss === undefined ? '' : `${Math.min(99.9, Number(epss) * 100).toFixed(1)}%`],
+        ['공격 조건', cond.conditions(d).join(' · ')], ['임시 조치', d.workaround]].filter(([, v]) => v);
+      const dl = make('dl', undefined, { className: 'facts' });
+      for (const [k, v] of rows) { const div = make('div'); div.append(make('dt', k), make('dd', String(v))); dl.append(div); }
+      box.append(dl, make('p', (record.containers?.cna?.descriptions ?? []).find((x) => x.lang?.startsWith('en'))?.value?.slice(0, 600) ?? '', { lang: 'en' }));
+      if (d.advisory) { const p = make('p'); p.append(make('a', '공식 권고 보기', { href: d.advisory, rel: 'noopener noreferrer' })); box.append(p); }
+      $('#cve').replaceChildren(box);
+    }, 400);
+  };
   let data;
   const load = () => (data ??= fetch('search.json').then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).catch((e) => { data = undefined; throw e; }));
   let turn = 0;
   const run = async () => {
     const q = $('#search').value.trim(), mine = ++turn;
     history.replaceState(null, '', q ? `?q=${encodeURIComponent(q)}` : location.pathname);
-    if (q.length < 2) { $('#results').replaceChildren(); $('#found').textContent = q ? '두 글자 이상 입력하세요.' : ''; return; }
+    lookup(q, mine, () => turn);
+    if (q.length < 2) { $('#results').replaceChildren(); $('#kevhits').replaceChildren(); $('#found').textContent = q ? '두 글자 이상 입력하세요.' : ''; return; }
     let rows;
     try { rows = await load(); } catch { $('#found').textContent = '검색 자료를 불러오지 못했습니다. 잠시 후 다시 입력해 주세요.'; return; }
     if (mine !== turn) return;
     const match = matcher(q);
     const hits = rows.filter((r) => match([r.t, r.s, ...r.v, ...r.p].join(' ').toLowerCase()));
-    $('#found').textContent = hits.length ? `${hits.length}건${hits.length > 100 ? ' 중 100건 표시' : ''}` : '찾은 이슈가 없습니다.';
+    kevSearch(match, mine, () => turn);
+    $('#found').textContent = hits.length ? '지난 브리핑 ' + `${hits.length}건${hits.length > 100 ? ' 중 100건 표시' : ''}` : '지난 브리핑에는 없습니다.';
     $('#results').replaceChildren(...hits.slice(0, 100).map((r) => {
       const li = document.createElement('li'), a = document.createElement('a'), p = document.createElement('p');
       a.href = `${r.d}.html#i-${r.i}`;

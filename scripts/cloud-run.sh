@@ -18,7 +18,9 @@ else
 fi
 
 mkdir -p data briefings _data/briefings
-if [ -f _data/state.json ]; then cp _data/state.json data/; fi
+for f in state.json reference.json; do
+  if [ -f "_data/$f" ]; then cp "_data/$f" data/; fi
+done
 cp -r _data/briefings/. briefings/
 rm -f briefings/*.html # 예전 저장 형식
 
@@ -32,7 +34,7 @@ node src/site.js
 
 # data 폴더 전체가 아니라 필요한 파일만 올린다(API 키 파일 제외).
 rm -rf _data/briefings && cp -r briefings _data/briefings
-cp data/state.json _data/state.json
+cp data/state.json data/reference.json _data/
 git -C _data add -A
 if ! git -C _data diff --cached --quiet; then
   git -C _data -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \

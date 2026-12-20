@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { XMLParser, XMLValidator } from 'fast-xml-parser';
 import { analyze } from '../src/analyze.js';
+import { schedule, slimEol, toIcs } from '../src/reference.js';
 import { buildSite } from '../src/site.js';
 
 const article = (title, n) => ({ source: 'S&P', region: '국내', weight: 0, title, link: `https://x.test/${n}?a=1&b=2`, summary: '요약 <b>', titleCves: title.match(/CVE-[\d-]+/g) ?? [], cves: title.match(/CVE-[\d-]+/g) ?? [], time: Date.parse('2026-01-01T00:00:00Z') + n * 86400e3 });
@@ -24,8 +25,8 @@ test('웹사이트: 날짜 이동, 이전 보도, 검색 자료, RSS, 게시 파
     writeFileSync(join(from, '2026-01-01.md'), 'x');
     await buildSite(from, to);
     const read = (f) => readFileSync(join(to, f), 'utf8');
-    assert.deepEqual(readdirSync(to).sort(), ['.nojekyll', '2026-01-01.html', '2026-01-02.html', '2026-01-03.html', '404.html', 'about.html', 'app.js', 'archive.html',
-      'domestic.xml', 'feed.xml', 'feeds', 'icon.svg', 'index.html', 'manifest.webmanifest', 'search.json', 'sector.xml', 'style.css', 'trends.html', 'urgent.xml', 'vendors.js', 'vulns.xml']);
+    assert.deepEqual(readdirSync(to).sort(), ['.nojekyll', '2026-01-01.html', '2026-01-02.html', '2026-01-03.html', '404.html', 'about.html', 'app.js', 'archive.html', 'calendar.html', 'calendar.ics',
+      'domestic.xml', 'eol.json', 'feed.xml', 'feeds', 'icon.svg', 'incidents.html', 'index.html', 'kev.json', 'lib', 'manifest.webmanifest', 'my.html', 'respond.html', 'search.json', 'sector.xml', 'style.css', 'tools.js', 'trends.html', 'urgent.xml', 'vendors.js', 'vulns.xml']);
     assert.match(read('index.html'), /<h1>1월 3일/);
     assert.match(read('index.html'), /이전 보도 <a href="2026-01-01\.html#i-/);
     assert.match(read('2026-01-02.html'), /2026-01-01\.html" rel="prev">.*2026-01-03\.html" rel="next"/);
@@ -36,8 +37,29 @@ test('웹사이트: 날짜 이동, 이전 보도, 검색 자료, RSS, 게시 파
     assert.equal(JSON.parse(read('search.json')).length, 2);
     for (const f of ['feed.xml', 'urgent.xml', 'domestic.xml', 'sector.xml', 'vulns.xml', 'feeds/microsoft.xml']) assert.equal(XMLValidator.validate(read(f)), true);
     assert.ok(!read('index.html').includes('조건에 맞는 이슈가 없습니다'));
+    assert.match(read('index.html'), /긴급 취약점/);
+    assert.ok(!read('2026-01-01.html').includes('먼저 할 일'));
+    // 외부 조회는 검색 화면에서만 허용한다.
+    for (const f of readdirSync(to).filter((x) => x.endsWith('.html'))) assert.equal(read(f).includes('cveawg.mitre.org'), f === 'archive.html', f);
     const urgent = new XMLParser().parse(read('urgent.xml')).rss.channel.item;
     assert.equal(urgent.length, 2);
     assert.match(urgent[0].link, /2026-01-03\.html#i-/);
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('일정: 정기 패치 날짜, 지원 종료, 조치 기한, 달력 파일', () => {
+  const eol = slimEol([{ name: 'php', label: 'PHP', category: 'lang', aliases: [], releases: [{ label: '8.2', eolFrom: '2026-12-31', eoesFrom: null, isEol: false }, { label: '5.2', eolFrom: '2011-01-06', isEol: true }] },
+    { name: 'windows-server', label: 'Microsoft Windows Server', category: 'os', releases: [{ label: '2016', eolFrom: '2027-01-12', eoesFrom: '2030-01-08', isEol: false }, { label: '2012', eolFrom: '2023-10-10', eoesFrom: '2026-10-13', isEol: true }] },
+    { name: 'iphone', label: 'iPhone', category: 'device', releases: [{ label: 'X', eolFrom: '2027-01-01', isEol: false }] }]);
+  assert.deepEqual(eol.map((p) => [p.n, p.r.length]), [['php', 1], ['windows-server', 2]]);
+  const list = schedule({ today: '2026-12-20', days: 60, eol, kev: [{ c: 'CVE-1', p: 'Acme', d: '2026-12-25' }, { c: 'CVE-2', p: 'Acme', d: '2026-12-19' }] });
+  // 미국 1월 둘째 화요일은 12일, 셋째 화요일은 19일이다.
+  assert.deepEqual(list.map((e) => [e.date, e.type]), [['2026-12-25', 'CISA 조치 기한'], ['2026-12-31', '지원 종료'], ['2027-01-12', '지원 종료'], ['2027-01-13', '정기 패치'], ['2027-01-20', '정기 패치'], ['2027-02-10', '정기 패치'], ['2027-02-17', '정기 패치']]);
+  assert.match(list[4].title, /분기/);
+  assert.match(list[6].title, /월간/);
+  const ics = toIcs(list, Date.parse('2026-12-20T00:00:00Z'));
+  assert.ok(ics.split('\r\n').every((l) => Buffer.byteLength(l) <= 75));
+  assert.equal(ics.match(/BEGIN:VEVENT/g).length, 7);
+  assert.equal(new Set(ics.replace(/\r\n /g, '').match(/UID:.*/g)).size, 7);
+  assert.deepEqual(schedule({ today: '2026-12-20', days: 10 }), []);
 });

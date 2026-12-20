@@ -15,6 +15,14 @@ npm run brief
 - 이전 날짜의 브리핑에 나온 기사는 다시 나오지 않습니다. 기록은 `data/state.json`에 있습니다.
 - 일부 사이트 수집에 실패하면 브리핑 위쪽에 표시하고, 모두 실패하면 파일을 만들지 않고 종료 코드 1로 끝납니다.
 
+## 뉴스 말고 있는 기능
+
+- 내 점검(`my.html`): 쓰는 제품의 악용 취약점(CISA KEV)과 지원 종료일(endoflife.date), 조치 목록, CSV와 백업
+- 유출 사고(`incidents.html`), 일정(`calendar.html`, `calendar.ics`), 사고 대응(`respond.html`)
+- 검색 화면에 CVE 번호를 끝까지 입력하면 브라우저가 CVE.org와 FIRST에 직접 조회합니다.
+- 악용 취약점과 지원 종료 자료는 수집할 때 `data/reference.json`에 저장합니다. 내려받지 못하면 지난번 자료를 씁니다.
+- 신고 기한과 근거 조문은 `src/tools.js`의 `respondPage`와 `web/tools.js`의 `dues`에 있습니다. 2026년 12월 20일 현행 조문 기준이므로 법이 바뀌면 두 곳을 함께 고치고 확인한 날짜도 바꾸세요.
+
 ## AI 한국어 요약 (선택, 유료, 기본 꺼짐)
 
 `--ai`를 붙여 실행할 때만 동작합니다: `node src/index.js --ai`. 매일 자동 실행은 AI를 쓰지 않습니다.
@@ -38,7 +46,7 @@ powershell -ExecutionPolicy Bypass -File scripts\set-api-key.ps1
 - 진행 상태, 피해 규모, 할 일 문구: `src/facts.js`
 - 제품의 한글·영문 이름과 제품별 RSS: `src/vendors.js`
 - 중요도·분류 규칙: `src/analyze.js`의 `RULES`, `THRESHOLD`, `CATEGORIES`
-- 화면: `src/pages.js`, `web/style.css`, `web/app.js`. 지난 브리핑도 JSON에서 다시 그리므로 함께 바뀝니다.
+- 화면: `src/pages.js`, `src/tools.js`, `web/style.css`, `web/app.js`, `web/tools.js`. 지난 브리핑도 JSON에서 다시 그리므로 함께 바뀝니다.
 - 테스트: `npm test`
 
 ## 한계

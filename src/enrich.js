@@ -14,8 +14,8 @@ const http = (u) => /^https?:\/\//.test(u ?? '');
 // 영향 버전을 짧게 적는다. 조건이 여럿이면 잘못 줄이지 않고 비워 둔다(공식 권고로 안내).
 function versionText(affected) {
   const list = affected.flatMap((a) => (a.versions ?? []).filter((v) => v.status === 'affected').map((v) => (
-    real(v.lessThan) && v.lessThan !== '*' ? `${v.lessThan} 미만` : real(v.lessThanOrEqual) && v.lessThanOrEqual !== '*' ? `${v.lessThanOrEqual} 이하`
-      : /^(?:0|\*|-)?$/.test(v.version ?? '') || v.lessThan === '*' ? '' : v.version))).filter(Boolean);
+    real(v.lessThan) && !v.lessThan.includes('*') ? `${v.lessThan} 미만` : real(v.lessThanOrEqual) && !v.lessThanOrEqual.includes('*') ? `${v.lessThanOrEqual} 이하`
+      : /^(?:0|\*|-)?$/.test(v.version ?? '') || v.lessThan?.includes('*') || v.lessThanOrEqual?.includes('*') ? '' : v.version))).filter(Boolean);
   const unique = [...new Set(list)];
   return unique.length && unique.length <= 3 ? unique.join(', ').slice(0, 120) : '';
 }

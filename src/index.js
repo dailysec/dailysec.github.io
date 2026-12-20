@@ -4,6 +4,7 @@ import { collect } from './collect.js';
 import { LEVEL_ORDER, analyze, createMatcher, relate, selectNew } from './analyze.js';
 import { fetchCveInfo } from './enrich.js';
 import { excerpt } from './facts.js';
+import { fetchEol, slimKev } from './reference.js';
 import { toMarkdown } from './render.js';
 
 const DAY = 86400e3;
@@ -102,6 +103,17 @@ briefing.issues = briefing.issues.map((i) => ({ ...i, summary: i.ai ? i.summary 
 briefing.sources = results.map((r) => ({ name: r.source.name, region: r.source.region, kind: r.source.kind, error: r.error, latest: r.latest, fresh: items.filter((i) => i.source === r.source.name).length }));
 briefing.kevRecent = recentKev
   .map((i) => ({ cve: i.cves[0], product: i.product, added: i.added, due: i.due, ransomware: i.ransomware, info: { ...info.get(i.cves[0]), advisory: info.get(i.cves[0])?.advisory ?? i.advisory } }));
+// 점검 화면에 쓰는 기준 자료. 하루 한 번만 새로 받고, 실패하면 지난번 것을 쓴다.
+let reference = {};
+try { reference = JSON.parse(await readFile(at('data/reference.json'), 'utf8')); }
+catch (e) { if (e.code !== 'ENOENT') console.error(`기준 자료를 읽지 못해 새로 만듭니다: ${e.message}`); }
+if (kevList.length) Object.assign(reference, { kev: slimKev(kevList), kevAt: today });
+if (reference.eolAt !== today || !reference.eol) {
+  try { Object.assign(reference, { eol: await fetchEol(), eolAt: today }); console.log(`지원 종료 자료: ${reference.eol.length}개 제품`); }
+  catch (e) { console.error(`지원 종료 자료 실패: ${e.message}${reference.eolAt ? ` (${reference.eolAt} 자료 사용)` : ''}`); }
+}
+await writeFile(at('data/reference.json'), JSON.stringify(reference));
+
 await writeFile(at(`briefings/${today}.json`), JSON.stringify(briefing));
 await writeFile(at(`briefings/${today}.md`), toMarkdown(briefing));
 

@@ -14,20 +14,20 @@ export const dayTime = (d) => Date.parse(`${d}T00:00:00+09:00`);
 const longDate = (d) => kst(dayTime(d), { month: 'long', day: 'numeric', weekday: 'long' });
 export const shortDate = (d) => `${Number(d.slice(5, 7))}월 ${Number(d.slice(8))}일`;
 const lang = (s) => (/[가-힣]/.test(s) ? '' : ' lang="en"');
-const ext = (url, text, attrs = '') => (/^https?:\/\//.test(url) ? `<a href="${esc(url)}" rel="noopener noreferrer"${attrs}>${text}</a>` : text);
+export const ext = (url, text, attrs = '') => (/^https?:\/\//.test(url) ? `<a href="${esc(url)}" rel="noopener noreferrer"${attrs}>${text}</a>` : text);
 const nvd = (c) => ext(`https://nvd.nist.gov/vuln/detail/${encodeURIComponent(c)}`, esc(c));
 
-export function page({ title, current, body, generatedAt, date }) {
-  const nav = [['./', '오늘'], ['archive.html', '검색'], ['trends.html', '동향'], ['about.html', '안내·구독']]
+export function page({ title, current, body, generatedAt, date, tools = false, connect = '' }) {
+  const nav = [['./', '오늘'], ['my.html', '내 점검'], ['incidents.html', '유출 사고'], ['calendar.html', '일정'], ['respond.html', '사고 대응'], ['trends.html', '동향'], ['archive.html', '검색'], ['about.html', '안내']]
     .map(([href, label]) => `<a href="${href}"${current === href ? ' aria-current="page"' : ''}>${label}</a>`).join('');
   return `<!doctype html>
 <html lang="ko"${generatedAt ? ` data-generated="${generatedAt}"` : ''}${date ? ` data-date="${date}"` : ''}>
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; connect-src 'self'${connect}; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer"><meta name="description" content="국내외 보안 이슈를 매일 모아 중요도순으로 정리합니다.">
 <title>${esc(title)}</title><link rel="stylesheet" href="style.css"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="manifest" href="manifest.webmanifest">
 <link rel="alternate" type="application/rss+xml" title="보안 브리핑" href="feed.xml"><link rel="alternate" type="application/rss+xml" title="보안 브리핑 긴급" href="urgent.xml">
-<script src="vendors.js" defer></script><script src="app.js" defer></script></head>
+<script src="vendors.js" defer></script><script src="app.js" defer></script>${tools ? '<script src="tools.js" defer></script>' : ''}</head>
 <body><a class="skip" href="#main">본문으로 건너뛰기</a>
 <header class="bar"><div class="wrap"><a class="brand" href="./">보안 브리핑</a><nav aria-label="주 메뉴">${nav}</nav></div></header>
 <main id="main" class="wrap">${body}</main>
@@ -93,7 +93,7 @@ function health(b) {
   return `<p class="health">수집 ${list.length}곳 중 ${list.length - bad.length}곳 정상 · 새 기사가 있던 곳 ${list.filter((x) => x.fresh).length}곳${quiet.length ? ` · ${QUIET_DAYS}일 넘게 새 글이 없는 곳: ${quiet.map((x) => esc(x.name)).join(', ')}` : ''} <a href="about.html#sources">수집 상태</a></p>`;
 }
 
-export function dayPage(b, { prev, next, latest = true, earlier = () => [] } = {}) {
+export function dayPage(b, { prev, next, latest = true, earlier = () => [], head = '' } = {}) {
   const main = b.issues.filter((i) => i.category !== OTHER);
   const other = b.issues.filter((i) => i.category === OTHER);
   const section = (level) => {
@@ -109,6 +109,7 @@ export function dayPage(b, { prev, next, latest = true, earlier = () => [] } = {
 <nav aria-label="날짜 이동">${prev ? `<a href="${prev}.html" rel="prev">← ${shortDate(prev)}</a>` : ''}${next ? `<a href="${next}.html" rel="next">${shortDate(next)} →</a>` : ''}${latest ? '' : '<a href="./">최신</a>'}</nav></div>
 ${health(b)}
 <p class="notice" id="stale" hidden></p>
+${head}
 ${b.failures.length ? `<p class="notice">수집하지 못한 곳이 있습니다: ${b.failures.map((f) => esc(f.name)).join(', ')}</p>` : ''}
 ${b.aiError ? `<p class="notice">AI 요약 실패: ${esc(b.aiError)}</p>` : ''}
 ${b.overview ? `<p class="overview">${esc(b.overview)} <small>(AI가 기사 소개문을 요약)</small></p>` : ''}
@@ -133,15 +134,16 @@ ${other.length ? `<details class="other"><summary>${OTHER} ${other.length}건</s
 <input id="watch" type="text" placeholder="예: Fortinet, Exchange, 오라클" autocomplete="off" aria-describedby="known"><p id="known"></p><label class="check"><input type="checkbox" id="only"> 관심 이슈만 보기</label><p id="watchcount" role="status"></p></section>
 ${kev.length ? `<section><h2>새로 확인된 실제 악용</h2><p>최근 8일 동안 CISA 목록에 추가된 취약점입니다. 기한은 미국 연방기관 기준입니다.</p><ul class="kev">${kev.slice(0, 8).map((k) => `<li>${nvd(k.cve)} <b>${esc(k.product)}</b><span>${shortDate(k.added)} 추가 · 기한 ${shortDate(k.due)}(${dueText(k.due, b.date)})${k.ransomware ? ' · 랜섬웨어 악용' : ''}</span>${k.info ? `<span>${esc([k.info.versions, ...conditions(k.info)].filter(Boolean).join(' · '))}${k.info.advisory ? ` ${ext(k.info.advisory, '공식 권고')}` : ''}</span>` : ''}</li>`).join('')}</ul>${latest && kev.length > 8 ? `<p><a href="trends.html#kev">전체 ${kev.length}건 보기</a></p>` : ''}</section>` : ''}
 ${b.edits?.length ? `<section><h2>내용이 바뀐 기사</h2><p>브리핑에 실은 뒤 매체가 제목이나 소개문을 고친 기사입니다.</p><ul class="kev">${b.edits.slice(-8).reverse().map((e) => `<li>${ext(e.link, esc(e.title))}<span>${esc(e.source)}${e.date ? ` · ${shortDate(e.date)} 브리핑` : ''}</span>${e.was ? `<span>이전 제목: ${esc(e.was)}</span>` : `<span>이전 소개문: ${esc(clip(e.wasSummary, 120))}</span>`}</li>`).join('')}</ul></section>` : ''}
-<section class="js" hidden><details id="keys"><summary>단축키</summary><label class="check"><input type="checkbox" id="keyson"> 단축키 사용</label><dl class="keys">${[['/', '이 화면에서 찾기'], ['1 2 3', '긴급·주의·참고만 보기'], ['0', '모두 보기'], ['k', '국내 보도만'], ['h', '처리한 이슈 숨기기'], ['v', '간단히 보기'], ['t s d', '오늘·검색·동향으로 이동']].map(([k, v]) => `<div><dt><kbd>${k}</kbd></dt><dd>${v}</dd></div>`).join('')}</dl></details></section>
+<section class="js" hidden><details id="keys"><summary>단축키</summary><label class="check"><input type="checkbox" id="keyson"> 단축키 사용</label><dl class="keys">${[['/', '이 화면에서 찾기'], ['1 2 3', '긴급·주의·참고만 보기'], ['0', '모두 보기'], ['k', '국내 보도만'], ['h', '처리한 이슈 숨기기'], ['v', '간단히 보기'], ['t m s d', '오늘·내 점검·검색·동향으로 이동']].map(([k, v]) => `<div><dt><kbd>${k}</kbd></dt><dd>${v}</dd></div>`).join('')}</dl></details></section>
 </aside></div>`;
   return page({ title: `${shortDate(b.date)} 보안 브리핑`, current: latest ? './' : '', body, date: b.date, generatedAt: latest ? b.generatedAt : '' });
 }
 
 export function archivePage(days) {
-  return page({ title: '검색 | 보안 브리핑', current: 'archive.html', body: `<h1>지난 브리핑 검색</h1>
+  return page({ title: '검색 | 보안 브리핑', current: 'archive.html', connect: ' https://cveawg.mitre.org https://api.first.org', body: `<h1>검색</h1>
+<p>지난 브리핑과 실제 악용된 취약점 목록(CISA)을 함께 찾습니다. CVE 번호를 끝까지 입력하면 CVE.org와 FIRST에 그 번호를 조회해 상세 정보를 보여줍니다.</p>
 <div class="tools js" hidden><label class="grow"><span class="vh">검색어</span><input id="search" type="search" placeholder="제품, 회사, CVE 번호" autocomplete="off"></label></div>
-<p id="found" role="status"></p><ol id="results" class="results"></ol>
+<div id="cve"></div><p id="found" role="status"></p><ol id="results" class="results"></ol><div id="kevhits"></div>
 <h2>날짜별</h2><table class="days"><thead><tr><th scope="col">날짜</th>${LEVELS.map((l) => `<th scope="col">${l}</th>`).join('')}<th scope="col">${OTHER}</th><th scope="col">가장 중요한 이슈</th></tr></thead><tbody>
 ${days.map((b) => `<tr><th scope="row"><a href="${b.date}.html">${shortDate(b.date)}</a></th>${LEVELS.map((l) => `<td>${count(b, l)}</td>`).join('')}<td>${others(b)}</td><td${b.issues[0] ? lang(b.issues[0].title) : ''}>${esc(b.issues[0]?.title ?? '')}</td></tr>`).join('')}</tbody></table>` });
 }
@@ -205,6 +207,7 @@ export function aboutPage(latest) {
   const points = [['CISA 악용 확인 목록(KEV)에 있음', 6], ['랜섬웨어 조직이 악용한 취약점', 2], ['CVSS 9.0 이상 / 7.0 이상', '2 / 1'], ['30일 내 악용 예측(EPSS) 50% 이상', 1],
     ['여러 매체가 보도', '최대 3'], ['KISA·보안 기업 발표', '최대 2'], ...SCALE.map(([, l, p]) => [l, p]), ...RULES.map(([l, , p]) => [`${l} 관련 표현`, p])];
   return page({ title: '안내·구독 | 보안 브리핑', current: 'about.html', body: `<h1>안내·구독</h1>
+<h2>할 수 있는 일</h2><dl><dt><a href="my.html">내 점검</a></dt><dd>쓰는 제품의 악용 취약점과 지원 종료일을 확인하고, 조치할 일에 기한과 메모를 붙입니다.</dd><dt><a href="incidents.html">유출 사고</a></dt><dd>이용 중인 서비스가 유출 사고 기사에 나왔는지 찾습니다.</dd><dt><a href="calendar.html">일정</a></dt><dd>정기 패치, 지원 종료, 조치 기한을 달력에 구독합니다.</dd><dt><a href="respond.html">사고 대응</a></dt><dd>신고 기한을 계산하고 점검표와 유출 항목별 대처법을 봅니다.</dd><dt><a href="archive.html">검색</a></dt><dd>지난 브리핑, 악용 취약점 목록, CVE 상세 정보를 찾습니다.</dd></dl>
 <h2>구독</h2><p>RSS 주소를 RSS 리더나 업무용 메신저의 RSS 앱에 등록하면 새 소식을 받아볼 수 있습니다.</p>
 <dl><dt>매일 브리핑</dt><dd>${feed('feed.xml')}</dd><dt>긴급 이슈만</dt><dd>${feed('urgent.xml')}</dd><dt>국내 긴급·주의</dt><dd>${feed('domestic.xml')}</dd><dt>금융·공공 관련</dt><dd>${feed('sector.xml')}</dd><dt>취약점 긴급·주의</dt><dd>${feed('vulns.xml')}</dd></dl>
 <h3>제품별</h3><p>쓰고 있는 제품의 피드만 골라 등록하면 관련 이슈가 있을 때만 새 글이 올라옵니다.</p><p class="feeds">${VENDORS.map(([n, k]) => `<a href="feeds/${slug(n)}.xml">${esc(n)}${/[가-힣]/.test(k ?? '') ? ` (${esc(k)})` : ''}</a>`).join(' ')}</p>

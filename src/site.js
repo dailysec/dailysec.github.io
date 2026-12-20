@@ -5,6 +5,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { OTHER, createMatcher } from './analyze.js';
 import { action, facts } from './facts.js';
 import { clip, count, esc } from './render.js';
+import { schedule, toIcs } from './reference.js';
+import { calendarPage, headline, incidents, incidentsPage, myPage, respondPage } from './tools.js';
 import { VENDORS, slug, vendorRe } from './vendors.js';
 import { DAY, URL_BASE, aboutPage, archivePage, dayPage, dayTime, page, shortDate, trendsPage } from './pages.js';
 
@@ -29,17 +31,25 @@ function linkEarlier(days) {
   };
 }
 
-export async function buildSite(from, to) {
+export async function buildSite(from, to, ref = {}) {
   const names = (await readdir(from)).filter((f) => /^\d{4}-\d\d-\d\d\.json$/.test(f)).sort().reverse();
   if (!names.length) throw new Error('게시할 브리핑이 없습니다.');
   const days = await Promise.all(names.map(async (f) => JSON.parse(await readFile(join(from, f), 'utf8'))));
   const earlier = linkEarlier(days);
+  const events = schedule({ today: days[0].date, eol: ref.eol, kev: ref.kev });
   const out = new Map();
-  days.forEach((b, n) => out.set(`${b.date}.html`, dayPage(b, { prev: days[n + 1]?.date, next: days[n - 1]?.date, earlier, latest: n === 0 })));
+  days.forEach((b, n) => out.set(`${b.date}.html`, dayPage(b, { prev: days[n + 1]?.date, next: days[n - 1]?.date, earlier, latest: n === 0, head: n === 0 ? headline(b, events) : '' })));
   out.set('index.html', out.get(`${days[0].date}.html`));
   out.set('archive.html', archivePage(days));
   out.set('trends.html', trendsPage(days, earlier));
   out.set('about.html', aboutPage(days[0]));
+  out.set('my.html', myPage(ref));
+  out.set('incidents.html', incidentsPage(incidents(days, earlier)));
+  out.set('calendar.html', calendarPage(events, days[0].date));
+  out.set('calendar.ics', toIcs(events, days[0].generatedAt));
+  out.set('respond.html', respondPage());
+  out.set('kev.json', JSON.stringify(ref.kev ?? []));
+  out.set('eol.json', JSON.stringify(ref.eol ?? []));
   // 없는 주소는 경로 깊이를 알 수 없어 기준 주소를 박아 둔다.
   out.set('404.html', page({ title: '없는 페이지 | 보안 브리핑', body: '<h1>없는 페이지입니다</h1><p>브리핑은 90일 동안 보관됩니다. <a href="./">최신 브리핑 보기</a></p>' })
     .replace("base-uri 'none'", `base-uri ${new URL(URL_BASE).origin}`).replace('<title>', `<base href="${esc(URL_BASE)}"><title>`));
@@ -72,12 +82,17 @@ export async function buildSite(from, to) {
   await rm(to, { recursive: true, force: true });
   await mkdir(join(to, 'feeds'), { recursive: true });
   await cp(fileURLToPath(new URL('../web', import.meta.url)), to, { recursive: true });
+  // 검색 화면이 CVE 기록을 같은 규칙으로 읽도록 서버 코드를 그대로 쓴다.
+  await mkdir(join(to, 'lib'));
+  for (const f of ['enrich.js', 'facts.js']) await cp(fileURLToPath(new URL(f, import.meta.url)), join(to, 'lib', f));
   await Promise.all([...out].map(([name, body]) => writeFile(join(to, name), body)));
   return days.map((b) => b.date);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const at = (p) => fileURLToPath(new URL(`../${p}`, import.meta.url));
-  const days = await buildSite(at('briefings'), at('_site'));
+  let ref = {};
+  try { ref = JSON.parse(await readFile(at('data/reference.json'), 'utf8')); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+  const days = await buildSite(at('briefings'), at('_site'), ref);
   console.log(`웹사이트 생성: ${days.length}일치, 최신 ${days[0]}`);
 }
