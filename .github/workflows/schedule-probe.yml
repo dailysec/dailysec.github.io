@@ -1,0 +1,16 @@
+name: 예약 시험
+
+# 이 저장소에서 예약 실행이 도는지 확인하는 임시 파일. 확인이 끝나면 지운다.
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: date -u
