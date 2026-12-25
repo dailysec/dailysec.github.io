@@ -1,0 +1,16 @@
+[
+  {"name":"대한금융신문","type":"rss","region":"국내","kind":"언론","skip":"^\\[(?:인사|부고|포토)|ETF|증시","url":"https://www.kbanker.co.kr/rss/allArticle.xml"},
+  {"name":"한국경제 금융","type":"rss","region":"국내","kind":"언론","only":"fin","url":"https://www.hankyung.com/feed/finance"},
+  {"name":"서울경제 금융","type":"rss","region":"국내","kind":"언론","only":"fin","url":"https://www.sedaily.com/RSS/Finance"},
+  {"name":"매일경제 경제","type":"rss","region":"국내","kind":"언론","only":"fin","url":"https://www.mk.co.kr/rss/30100041/"},
+  {"name":"인사이트코리아","type":"rss","region":"국내","kind":"언론","only":"fin","url":"https://www.insightkorea.co.kr/rss/allArticle.xml"},
+  {"name":"연합뉴스","type":"rss","region":"국내","kind":"언론","only":"fin","skip":"^\\[(?:인사|부고|표|게시판|포토|그래픽|외환|특징주)","url":"https://www.yna.co.kr/rss/economy.xml","also":["https://www.yna.co.kr/rss/industry.xml"]},
+  {"name":"파이낸셜뉴스","type":"rss","region":"국내","kind":"언론","only":"fin","url":"https://www.fnnews.com/rss/r20/fn_realnews_all.xml"},
+  {"name":"머니투데이","type":"rss","region":"국내","kind":"언론","only":"fin","url":"https://rss.mt.co.kr/mt_news.xml"},
+  {"name":"전자신문","type":"rss","region":"국내","kind":"언론","only":"fin","url":"https://rss.etnews.com/03.xml","also":["https://rss.etnews.com/04046.xml"]},
+  {"name":"지디넷코리아","type":"rss","region":"국내","kind":"언론","only":"fin","url":"https://feeds.feedburner.com/zdkorea"},
+  {"name":"블로터","type":"rss","region":"국내","kind":"언론","only":"fin","url":"https://www.bloter.net/rss/allArticle.xml"},
+  {"name":"바이라인네트워크","type":"rss","region":"국내","kind":"언론","only":"fin","url":"https://byline.network/feed/"},
+  {"name":"디지털투데이","type":"rss","region":"국내","kind":"언론","only":"fin","url":"https://www.digitaltoday.co.kr/rss/allArticle.xml"},
+  {"name":"보안뉴스","type":"rss","region":"국내","kind":"언론","only":"fin","url":"https://www.boannews.com/rss/allArticle.xml"}
+]

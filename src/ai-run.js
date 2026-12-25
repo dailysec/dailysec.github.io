@@ -1,8 +1,9 @@
-// AI 기사를 모아 ai-briefings/날짜.json에 저장한다. 보안 브리핑(src/index.js)과 따로 실행해, 한쪽이 실패해도 다른 쪽은 나온다.
+// AI 기사(기본) 또는 금융·신용 기사(--kind=fin)를 모아 날짜별 JSON에 저장한다. 보안 브리핑(src/index.js)과 따로 실행해, 한쪽이 실패해도 다른 쪽은 나온다.
 // 기사만 저장하고 묶기·분류는 사이트를 만들 때 한다. 규칙을 고치면 지난 날짜에도 적용된다.
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { relevant } from './ai-news.js';
+import { finRelevant } from './fin-groups.js';
 import { selectNew } from './analyze.js';
 import { collect } from './collect.js';
 import { addPooled, loadPool } from './pool.js';
@@ -14,22 +15,26 @@ const json = async (file, empty) => {
   try { return JSON.parse(await readFile(at(file), 'utf8')); } catch (e) { if (e.code !== 'ENOENT') throw e; return empty; }
 };
 const now = Date.now(), today = day(now);
+const KINDS = { ai: { sources: 'sources-ai.json', dir: 'ai-briefings', state: 'data/ai-state.json', keep: relevant },
+  fin: { sources: 'sources-fin.json', dir: 'fin-briefings', state: 'data/fin-state.json', keep: finRelevant } };
+const kind = process.argv.find((a) => a.startsWith('--kind='))?.slice(7) ?? 'ai', K = KINDS[kind];
+if (!K) { console.error(`--kind는 ${Object.keys(KINDS).join(', ')} 중 하나입니다.`); process.exit(2); }
 const slim = ({ source, region, kind, title, link, time, summary }) => ({ source, region, kind, title, link, time: Math.min(time, now), summary: (summary ?? '').slice(0, 400) });
 
-const sources = JSON.parse(await readFile(at('sources-ai.json'), 'utf8'));
-const state = await json('data/ai-state.json', { runs: {}, seen: {} });
-const before = await json(`ai-briefings/${today}.json`, null);
-await mkdir(at('ai-briefings'), { recursive: true });
+const sources = JSON.parse(await readFile(at(K.sources), 'utf8'));
+const state = await json(K.state, { runs: {}, seen: {} });
+const before = await json(`${K.dir}/${today}.json`, null);
+await mkdir(at(K.dir), { recursive: true });
 await mkdir(at('data'), { recursive: true });
 
-const results = addPooled(await collect(sources), (await loadPool()).ai, state.seen);
+const results = addPooled(await collect(sources), (await loadPool())[kind], state.seen);
 for (const r of results) console.log(`${r.error ? '실패' : '성공'}  ${r.source.name}: ${r.error ?? `${r.items.length}건`}${r.pooled ? ` (미리 모아 둔 ${r.pooled}건 포함)` : ''}`);
-if (results.every((r) => r.error)) { console.error('모든 AI 출처 수집에 실패해 브리핑을 만들지 않았습니다.'); process.exit(1); }
-const all = results.flatMap((r) => r.items).filter((i) => i.time && relevant(i));
-const save = (date, data) => writeFile(at(`ai-briefings/${date}.json`), JSON.stringify({ date, ...data }));
+if (results.every((r) => r.error)) { console.error('모든 출처 수집에 실패해 브리핑을 만들지 않았습니다.'); process.exit(1); }
+const all = results.flatMap((r) => r.items).filter((i) => i.time && K.keep(i));
+const save = (date, data) => writeFile(at(`${K.dir}/${date}.json`), JSON.stringify({ date, ...data }));
 
 // 처음 실행할 때는 피드에 남아 있는 지난 며칠을 날짜별로 채운다.
-const first = !Object.keys(state.runs).length && !(await readdir(at('ai-briefings'))).some((f) => f.endsWith('.json'));
+const first = !Object.keys(state.runs).length && !(await readdir(at(K.dir))).some((f) => f.endsWith('.json'));
 if (first) for (let n = SEED_DAYS; n >= 1; n--) {
   const date = day(now - n * DAY), list = selectNew(all.filter((i) => day(i.time) === date), { since: 0, now, seen: state.seen, today: date });
   if (list.length < SEED_MIN) continue;
@@ -51,5 +56,5 @@ state.runs[today] = now;
 const cutoff = day(now - 30 * DAY);
 state.seen = Object.fromEntries(Object.entries(state.seen).filter(([, d]) => d >= cutoff));
 state.runs = Object.fromEntries(Object.entries(state.runs).filter(([d]) => d >= cutoff));
-await writeFile(at('data/ai-state.json'), JSON.stringify(state));
-console.log(`\nAI 기사 ${articles.length}건 → ai-briefings/${today}.json`);
+await writeFile(at(K.state), JSON.stringify(state));
+console.log(`\n기사 ${articles.length}건 → ${K.dir}/${today}.json`);

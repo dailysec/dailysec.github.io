@@ -8,10 +8,10 @@ const HOUR = 3600e3, KEEP = 3 * 24 * HOUR;
 const at = (p) => fileURLToPath(new URL(`../${p}`, import.meta.url));
 
 export async function loadPool(file = at('data/pool.json')) {
-  try { const p = JSON.parse(await readFile(file, 'utf8')); return { savedAt: p.savedAt ?? 0, items: p.items ?? [], ai: p.ai ?? [] }; }
+  try { const p = JSON.parse(await readFile(file, 'utf8')); return { savedAt: p.savedAt ?? 0, items: p.items ?? [], ai: p.ai ?? [], fin: p.fin ?? [] }; }
   catch (e) {
     if (e.code !== 'ENOENT') console.error(`모아 둔 기사를 읽지 못해 새로 시작합니다: ${e.message}`);
-    return { savedAt: 0, items: [], ai: [] };
+    return { savedAt: 0, items: [], ai: [], fin: [] };
   }
 }
 
@@ -36,8 +36,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     for (const r of results) if (r.error) console.log(`실패  ${r.source.name}: ${r.error}`);
     return mergePool(old, results.flatMap((r) => r.items), now);
   };
-  const items = await gather('sources.json', pool.items), ai = await gather('sources-ai.json', pool.ai);
+  const items = await gather('sources.json', pool.items), ai = await gather('sources-ai.json', pool.ai), fin = await gather('sources-fin.json', pool.fin);
   await mkdir(at('data'), { recursive: true });
-  await writeFile(at('data/pool.json'), JSON.stringify({ savedAt: now, items, ai }));
-  console.log(`모아 둔 기사 ${pool.items.length}건 → ${items.length}건, AI 기사 ${pool.ai.length}건 → ${ai.length}건`);
+  await writeFile(at('data/pool.json'), JSON.stringify({ savedAt: now, items, ai, fin }));
+  console.log(`모아 둔 기사 ${pool.items.length}건 → ${items.length}건, AI 기사 ${pool.ai.length}건 → ${ai.length}건, 금융 기사 ${pool.fin.length}건 → ${fin.length}건`);
 }

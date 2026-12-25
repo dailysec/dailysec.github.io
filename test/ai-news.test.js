@@ -54,3 +54,16 @@ test('AI 화면: 날짜별 화면, 앞선 소식, 흐름, 위험한 글자 처�
   for (const [f, html] of files) if (f.endsWith('.html')) assert.ok(!/ style=| on\w+="|<img|하루 만에 <script|href="javascript|undefined|NaN/.test(html), f);
   assert.match(aiFiles([], () => '').get('ai.html'), /아직 모은 AI 소식이 없습니다/);
 });
+
+test('금융·신용 묶음: 계열사, 사고, 연예 기사 구분', async () => {
+  const { finGroup, finRelevant } = await import('../src/fin-groups.js');
+  const g = (title, collected) => finGroup({ title, articles: [{ title }] }, collected);
+  assert.equal(g('나이스평가정보, 대안신용평가 모델 공개'), '나이스 그룹');
+  assert.equal(g('KG이니시스 거래액 늘어'), '동종 업계');
+  assert.equal(g('개인사업자 대출 연체율 첫 1% 돌파'), '신용평가·신용정보');
+  assert.equal(g('은행연합회 해킹사고…정보 유출'), '정보보호·유출 사고');
+  assert.equal(g('대학 홈페이지 해킹'), undefined);
+  assert.equal(g('대학 홈페이지 해킹', true), '정보보호·유출 사고');
+  assert.equal(g('"선결제 왜 안 해?" 가수 SNS 도배'), undefined);
+  assert.ok(!finRelevant({ title: '[인사] 어느 은행' }) && finRelevant({ title: '카드사 수수료 개편' }));
+});

@@ -17,12 +17,13 @@ else
   exit "$code"
 fi
 
-mkdir -p data briefings ai-briefings _data/briefings _data/ai-briefings
-for f in state.json reference.json ai-state.json; do
+mkdir -p data briefings ai-briefings fin-briefings _data/briefings _data/ai-briefings _data/fin-briefings
+for f in state.json reference.json ai-state.json fin-state.json; do
   if [ -f "_data/$f" ]; then cp "_data/$f" data/; fi
 done
 cp -r _data/briefings/. briefings/
 cp -r _data/ai-briefings/. ai-briefings/
+cp -r _data/fin-briefings/. fin-briefings/
 rm -f briefings/*.html # 예전 저장 형식
 
 # 그사이 scripts/gather.sh가 미리 모아 둔 기사
@@ -31,9 +32,10 @@ if git fetch -q --depth 1 origin pool; then git show FETCH_HEAD:pool.json > data
 if ! node scripts/fresh.js; then node src/index.js; fi
 # AI 소식 수집이 실패해도 보안 브리핑은 게시한다.
 if ! node scripts/fresh.js ai-briefings sources-ai.json; then node src/ai-run.js || echo '::warning::AI 소식을 모으지 못했습니다.'; fi
+if ! node scripts/fresh.js fin-briefings sources-fin.json; then node src/ai-run.js --kind=fin || echo '::warning::금융·신용 소식을 모으지 못했습니다.'; fi
 
 oldest="$(date -u -d "-$KEEP_DAYS days" +%F)"
-for f in briefings/* ai-briefings/*; do
+for f in briefings/* ai-briefings/* fin-briefings/*; do
   if [[ -f "$f" && "$(basename "$f")" < "$oldest" ]]; then rm -- "$f"; fi
 done
 node src/site.js
@@ -41,8 +43,9 @@ node src/site.js
 # data 폴더 전체가 아니라 필요한 파일만 올린다(API 키 파일 제외).
 rm -rf _data/briefings && cp -r briefings _data/briefings
 rm -rf _data/ai-briefings && cp -r ai-briefings _data/ai-briefings
+rm -rf _data/fin-briefings && cp -r fin-briefings _data/fin-briefings
 cp data/state.json data/reference.json _data/
-if [ -f data/ai-state.json ]; then cp data/ai-state.json _data/; fi
+for f in ai-state.json fin-state.json; do if [ -f "data/$f" ]; then cp "data/$f" _data/; fi; done
 git -C _data add -A
 if ! git -C _data diff --cached --quiet; then
   git -C _data -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \

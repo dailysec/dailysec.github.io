@@ -10,7 +10,7 @@ import { gist } from './gist.js';
 import { clip, count, esc } from './render.js';
 import { schedule, toIcs } from './reference.js';
 import { aiFiles, prepare } from './ai-pages.js';
-import { finFeed, finPage } from './fin-page.js';
+import { finFeed, finFiles } from './fin-page.js';
 import { headlines } from './ai-news.js';
 import { productFiles } from './products.js';
 import { caseFile, caseFiles, timeline } from './case-pages.js';
@@ -41,7 +41,7 @@ function linkEarlier(days) {
   };
 }
 
-export async function buildSite(from, to, ref = {}, ai = []) {
+export async function buildSite(from, to, ref = {}, ai = [], fin = []) {
   const names = (await readdir(from)).filter((f) => /^\d{4}-\d\d-\d\d\.json$/.test(f)).sort().reverse();
   if (!names.length) throw new Error('게시할 브리핑이 없습니다.');
   const days = await Promise.all(names.map(async (f) => JSON.parse(await readFile(join(from, f), 'utf8'))));
@@ -74,7 +74,7 @@ export async function buildSite(from, to, ref = {}, ai = []) {
   out.set('respond.html', respondPage());
   for (const [name, body] of aiFiles(ai, rss)) out.set(name, body);
   const aiDays = prepare(ai);
-  out.set('fin.html', finPage(days, aiDays));
+  for (const [name, body] of finFiles(days, aiDays, fin)) out.set(name, body);
   // 두 서비스의 첫 화면 옆 칸에 다른 서비스의 오늘 주요 소식을 짧게 보여 준다.
   const box = (title, href, more, list) => list.length ? `<section><h2>${title}</h2><ul class="kev">${list.map(([h, t]) => `<li><a href="${h}"${/[가-힣]/.test(t) ? '' : ' lang="en"'}>${esc(clip(t, 80))}</a></li>`).join('')}</ul><p><a href="${href}">${more}</a></p></section>` : '';
   const addBox = (file, html) => { if (html && out.get(file)?.includes('</aside></div>')) out.set(file, out.get(file).replace('<aside>', () => `<aside>\n${html}`)); };
@@ -85,7 +85,7 @@ export async function buildSite(from, to, ref = {}, ai = []) {
     const html2 = box('오늘의 보안 긴급 이슈', './', '보안 브리핑 보기', sec.map((i) => [`${days[0].date}.html#i-${i.id}`, i.title]));
     for (const f of ['ai.html', `ai-${aiDays[0].date}.html`]) addBox(f, html2);
   }
-  out.set('fin-feed.xml', rss('금융·신용 업계 소식', 'fin-feed.xml', finFeed(days, aiDays), '보안·AI 브리핑 가운데 신용정보·결제·금융 소식'));
+  out.set('fin-feed.xml', rss('금융·신용 업계 소식', 'fin-feed.xml', finFeed(days, aiDays, fin), '보안·AI 브리핑 가운데 신용정보·결제·금융 소식'));
   out.set('kev.json', JSON.stringify(ref.kev ?? []));
   out.set('eol.json', JSON.stringify(ref.eol ?? []));
   // 없는 주소는 경로 깊이를 알 수 없어 기준 주소를 박아 둔다.
@@ -133,11 +133,15 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const at = (p) => fileURLToPath(new URL(`../${p}`, import.meta.url));
   let ref = {};
   try { ref = JSON.parse(await readFile(at('data/reference.json'), 'utf8')); } catch (e) { if (e.code !== 'ENOENT') throw e; }
-  // AI 기사 파일 하나가 깨져 있어도 나머지 사이트는 나오게 한다.
-  const ai = [];
-  for (const f of await readdir(at('ai-briefings')).catch(() => [])) if (/^\d{4}-\d\d-\d\d\.json$/.test(f)) {
-    try { ai.push(JSON.parse(await readFile(at(`ai-briefings/${f}`), 'utf8'))); } catch (e) { console.error(`AI 브리핑 ${f}을 읽지 못해 뺐습니다: ${e.message}`); }
-  }
-  const days = await buildSite(at('briefings'), at('_site'), ref, ai);
-  console.log(`웹사이트 생성: ${days.length}일치, 최신 ${days[0]}, AI 브리핑 ${ai.length}일치`);
+  // 기사 파일 하나가 깨져 있어도 나머지 사이트는 나오게 한다.
+  const load = async (dir) => {
+    const list = [];
+    for (const f of await readdir(at(dir)).catch(() => [])) if (/^\d{4}-\d\d-\d\d\.json$/.test(f)) {
+      try { list.push(JSON.parse(await readFile(at(`${dir}/${f}`), 'utf8'))); } catch (e) { console.error(`${dir}/${f}을 읽지 못해 뺐습니다: ${e.message}`); }
+    }
+    return list;
+  };
+  const [ai, fin] = [await load('ai-briefings'), await load('fin-briefings')];
+  const days = await buildSite(at('briefings'), at('_site'), ref, ai, fin);
+  console.log(`웹사이트 생성: ${days.length}일치, 최신 ${days[0]}, AI 브리핑 ${ai.length}일치, 금융·신용 ${fin.length}일치`);
 }
