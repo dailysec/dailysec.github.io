@@ -62,35 +62,40 @@ groupFile('05', [G[3]], '금융권 정보보호와 유출 사고', '금융·결�
 groupFile('06', [G[6], G[7]], '금융권 AI·디지털과 업계 동향', '금융사의 AI·디지털 전환과 은행·보험·증권 업계 소식입니다.');
 
 // 회사 이름으로 뉴스를 검색한다. 사이트의 출처에 없는 매체 기사까지 모은다.
+// 같은 이름의 시상식·광고, 자동으로 쓴 주가 기사는 뺀다.
+const SKIP = /어워즈|에이판|시상식|레드카펫|드라마|엔터테인먼트|장중수급|특징주|\[(?:포토|S포토|인사|부고)|순매수|주가 ?[+-]|급등|급락|강세|약세|상한가|자기주식|주식 [\d,]+주/;
 const SEARCH = [
   ['나이스 그룹', ['나이스홀딩스', '나이스평가정보', 'NICE평가정보', '나이스신용평가', '나이스정보통신', '나이스페이먼츠', '나이스디앤비', '나이스씨엠에스', '나이스피앤아이', '나이스그룹']],
   ['신용정보 업계', ['코리아크레딧뷰로', 'KCB 신용평가', '한국기업평가', '한국신용평가', '한국신용데이터', '개인신용평가', '대안신용평가', '신용정보법', '마이데이터']],
   ['결제 업계', ['KG이니시스', 'NHN KCP', '토스페이먼츠', 'KICC 한국정보통신', '스마트로', '다날', '헥토파이낸셜', 'PG사', 'VAN사']],
 ];
+// 한꺼번에 찾으면 막히므로(HTTP 429) 하나씩 천천히 찾는다. 막히면 멈추고, 지난번까지 찾아 둔 기사를 쓴다.
+const FOUND = 'data/prep-search.json';
 async function search() {
-  const out = [];
+  let old = {}, stop = false;
+  try { old = JSON.parse(readFileSync(FOUND, 'utf8')); } catch { /* 처음 실행 */ }
+  const out = [], limit = Date.now() - 90 * 86400e3;
   for (const [group, words] of SEARCH) {
     const seen = new Map();
-    // 세 낱말씩 함께 찾는다.
-    const lists = [];
-    for (let n = 0; n < words.length; n += 3) {
-      lists.push(...await Promise.all(words.slice(n, n + 3).map(async (w) => {
+    const add = (x) => { const key = x.title.replace(/[^\p{L}\p{N}]/gu, ''); if (!SKIP.test(x.title) && !seen.has(key)) seen.set(key, x); };
+    for (const w of words) {
+      if (stop) break;
       try {
         const r = await fetch(`https://news.google.com/rss/search?q=${encodeURIComponent(`"${w}" when:90d`)}&hl=ko&gl=KR&ceid=KR:ko`, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; news-reader)' }, signal: AbortSignal.timeout(20000) });
+        if (r.status === 429) stop = true;
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        return [w, parseRss(await r.text(), { name: '검색', region: '국내', kind: '언론' })];
-      } catch (e) { console.error(`검색 '${w}' 실패: ${e.message}`); return [w, []]; }
-      })));
+        for (const i of parseRss(await r.text(), { name: '검색', region: '국내', kind: '언론' })) {
+          const m = i.title.match(/^(.*) - ([^-]+)$/);
+          add({ word: w, title: (m?.[1] ?? i.title).trim(), source: m?.[2]?.trim() ?? '', link: i.link, time: i.time });
+        }
+      } catch (e) { console.error(`검색 '${w}' 실패: ${e.message}${stop ? ' (검색을 멈추고 지난 결과를 씁니다)' : ''}`); }
       await new Promise((r) => setTimeout(r, 400));
     }
-    for (const [w, list] of lists) {
-        for (const i of list) {
-          const m = i.title.match(/^(.*) - ([^-]+)$/), title = (m?.[1] ?? i.title).trim(), key = title.replace(/\W/g, '');
-          if (!seen.has(key)) seen.set(key, { word: w, title, source: m?.[2]?.trim() ?? '', link: i.link, time: i.time });
-        }
-    }
+    for (const x of old[group] ?? []) if (words.includes(x.word) && (x.time ?? 0) > limit) add(x);
     out.push([group, [...seen.values()].sort((a, b) => (b.time ?? 0) - (a.time ?? 0))]);
   }
+  mkdirSync('data', { recursive: true });
+  writeFileSync(FOUND, JSON.stringify(Object.fromEntries(out)));
   return out;
 }
 if (!process.argv.includes('--no-search')) {
