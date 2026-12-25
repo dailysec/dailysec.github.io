@@ -297,3 +297,23 @@ tr,figure,.kpi,.events li{break-inside:avoid}thead{display:table-header-group}
 .spread>div{grid-template-columns:150px 1fr;padding:6px 0;break-inside:avoid}.spread ul{font-size:9pt}
 .basis{font-size:9pt}.fine{font-size:9pt;margin:6px 0 0}
 }
+
+.cal{position:relative}
+.cal summary{padding:0;font-weight:400;color:var(--link);text-decoration:underline;text-underline-offset:3px}
+.calbox{position:absolute;right:0;top:calc(100% + 8px);z-index:6;width:308px;max-height:70vh;overflow:auto;padding:12px;background:var(--bg);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 24px rgb(0 0 0/.18)}
+.calnav{display:flex;align-items:center;justify-content:space-between}
+.calnav button{width:40px;padding:0;font-size:20px}
+.calnav button:disabled{opacity:.35;cursor:default}
+.cal table{display:table;table-layout:fixed;font-size:15px}
+.cal caption{padding:6px 0;font-weight:600}
+.cal.one caption{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.cal th,.cal td{min-width:0!important;padding:0;border:0;text-align:center}
+.cal th{padding:6px 0;font-size:13px}
+.cal td>*{display:block;line-height:38px;border-radius:6px}
+.cal td span{color:var(--sub);opacity:.5}
+.cal td a{font-weight:600;text-decoration:none}
+.cal td a:hover{background:var(--soft)}
+.cal [aria-current]{background:var(--link);color:var(--bg)}
+.cal [aria-current]:hover{background:var(--link)}
+@media(max-width:860px){.dateline nav{flex-wrap:wrap}.dateline nav:has(.cal){position:relative}.cal{position:static}.calbox{left:0;right:auto;max-width:100%}}
+@media print{.cal{display:none}}

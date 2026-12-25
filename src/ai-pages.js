@@ -1,4 +1,5 @@
 // AI 브리핑 화면: 오늘의 소식, 흐름, 지난 소식, 안내.
+import { dayCalendar } from './day-calendar.js';
 import { CATEGORY_ORDER, NAMES, REST, analyze, createMatcher, headlines } from './ai-news.js';
 import { excerpt } from './facts.js';
 import { finGroup } from './fin-groups.js';
@@ -69,7 +70,7 @@ function dayPage(d, n, days) {
   };
   const body = `
 <div class="dateline"><h1>${weekday(d.date)}</h1><p>${d.backfilledAt ? '' : `${kst(d.generatedAt, { timeStyle: 'short' })} 갱신 · `}기사 ${d.articles.length}건을 소식 ${d.issues.length}건으로 정리</p>
-<nav aria-label="날짜 이동">${prev ? `<a href="ai-${prev}.html" rel="prev">← ${shortDate(prev)}</a>` : ''}${next ? `<a href="ai-${next}.html" rel="next">${shortDate(next)} →</a>` : ''}${latest ? '' : '<a href="ai.html">최신</a>'}</nav></div>
+<nav aria-label="날짜 이동">${prev ? `<a href="ai-${prev}.html" rel="prev">← ${shortDate(prev)}</a>` : ''}${next ? `<a href="ai-${next}.html" rel="next">${shortDate(next)} →</a>` : ''}${latest ? '' : '<a href="ai.html">최신</a>'}${dayCalendar(days.map((x) => ({ date: x.date, n: x.issues.length })), d.date, 'ai-')}</nav></div>
 ${d.backfilledAt ? '<p class="health">AI 뉴스를 시작하기 전 날짜라, 나중에 구할 수 있는 기사만 모았습니다. 빠진 소식이 있을 수 있습니다.</p>' : ''}
 ${bad.length ? `<p class="health">이번에 읽지 못한 곳: ${bad.map((s) => esc(s.name)).join(', ')}</p>` : ''}
 <div class="tools js" hidden><label class="grow"><span class="vh">이 날의 소식에서 찾기</span><input id="q" type="search" placeholder="회사, 모델, 주제로 거르기" autocomplete="off"></label>

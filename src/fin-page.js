@@ -1,4 +1,5 @@
 // 금융·신용 화면. 금융·경제 매체에서 직접 모은 기사(fin-briefings)와, 보안·AI 브리핑에 실린 관련 소식을 함께 보여 준다.
+import { dayCalendar } from './day-calendar.js';
 import { assess, cluster, createMatcher } from './ai-news.js';
 import { excerpt } from './facts.js';
 import { FIN_GROUPS, finGroup, finRelevant } from './fin-groups.js';
@@ -63,7 +64,7 @@ function dayPage(d, n, days, items) {
   const nice = latest ? items.filter((x) => x.group === FIN_GROUPS[0][0]).slice(0, 8) : [];
   const body = `
 <div class="dateline"><h1>${weekday(d.date)}</h1><p>${d.backfilledAt ? '' : `${kst(d.generatedAt, { timeStyle: 'short' })} 갱신 · `}기사 ${d.articles.length}건을 소식 ${d.issues.length}건으로 정리</p>
-<nav aria-label="날짜 이동">${prev ? `<a href="fin-${prev}.html" rel="prev">← ${shortDate(prev)}</a>` : ''}${next ? `<a href="fin-${next}.html" rel="next">${shortDate(next)} →</a>` : ''}${latest ? '' : '<a href="fin.html">최신</a>'}</nav></div>
+<nav aria-label="날짜 이동">${prev ? `<a href="fin-${prev}.html" rel="prev">← ${shortDate(prev)}</a>` : ''}${next ? `<a href="fin-${next}.html" rel="next">${shortDate(next)} →</a>` : ''}${latest ? '' : '<a href="fin.html">최신</a>'}${dayCalendar(days.map((x) => ({ date: x.date, n: x.issues.length })), d.date, 'fin-')}</nav></div>
 ${d.backfilledAt ? '<p class="health">수집을 시작하기 전 날짜라, 나중에 구할 수 있는 기사만 모았습니다.</p>' : ''}
 ${bad.length ? `<p class="health">이번에 읽지 못한 곳: ${bad.map((s) => esc(s.name)).join(', ')}</p>` : ''}
 <div class="cols"><div class="list">

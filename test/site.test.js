@@ -24,6 +24,7 @@ import { caseFiles, timeline } from '../src/case-pages.js';
 import { productFiles } from '../src/products.js';
 import { label, productsOf } from '../src/vendors.js';
 import { buildSite } from '../src/site.js';
+import { dayCalendar } from '../src/day-calendar.js';
 
 const article = (title, n) => ({ source: 'S&P', region: '국내', weight: 0, title, link: `https://x.test/${n}?a=1&b=2`, summary: '요약 <b>', titleCves: title.match(/CVE-[\d-]+/g) ?? [], cves: title.match(/CVE-[\d-]+/g) ?? [], time: Date.parse('2026-01-01T00:00:00Z') + n * 86400e3 });
 
@@ -43,11 +44,15 @@ test('웹사이트: 날짜 이동, 이전 보도, 검색 자료, RSS, 게시 파
     await buildSite(from, to);
     assert.deepEqual(checkLinks(to).bad, []);
     const read = (f) => readFileSync(join(to, f), 'utf8');
-    assert.deepEqual(readdirSync(to).sort(), ['.nojekyll', '2026-01-01.html', '2026-01-02.html', '2026-01-03.html', '404.html', 'about.html', 'actors.html', 'ai-about.html', 'ai-archive.html', 'ai-feed.xml', 'ai-search.json', 'ai-trends.html', 'ai.html', 'ai.js', 'app.js', 'archive.html', 'calendar.html', 'calendar.ics',
+    assert.deepEqual(readdirSync(to).sort(), ['.nojekyll', '2026-01-01.html', '2026-01-02.html', '2026-01-03.html', '404.html', 'about.html', 'actors.html', 'ai-about.html', 'ai-archive.html', 'ai-feed.xml', 'ai-search.json', 'ai-trends.html', 'ai.html', 'ai.js', 'app.js', 'archive.html', 'cal.js', 'calendar.html', 'calendar.ics',
       'domestic.xml', 'eol.json', 'feed.xml', 'feeds', 'fin-about.html', 'fin-feed.xml', 'fin-recent.html', 'fin.html', 'glossary.html', 'icon.svg', 'incidents.html', 'index.html', 'kev.json', 'lib', 'manifest.webmanifest', 'my.html', 'products.html', 'report-2026-01.html', 'report-data', 'report.html', 'respond.html', 'search.json', 'sector.xml', 'style.css', 'tools.js', 'trends.html', 'urgent.xml', 'vendors.js', 'vulns.xml']);
     assert.match(read('index.html'), /<h1>1월 3일/);
     assert.match(read('index.html'), /이전 보도 <a href="2026-01-01\.html#i-/);
     assert.match(read('2026-01-02.html'), /2026-01-01\.html" rel="prev">.*2026-01-03\.html" rel="next"/);
+    // 날짜 화면에는 달력이 있고, 달력을 움직이는 파일을 함께 부른다.
+    assert.match(read('index.html'), /<a href="2026-01-01\.html" aria-label="1월 1일 목요일, 1건">1<\/a>/);
+    assert.match(read('index.html'), /src="cal\.js"/);
+    assert.ok(!read('about.html').includes('cal.js'));
     for (const f of readdirSync(to).filter((x) => x.endsWith('.html'))) {
       assert.match(read(f), /noindex/);
       assert.ok(!/ style=| on\w+="|<취약점>|undefined|NaN/.test(read(f)), f);
@@ -285,4 +290,15 @@ test('미리 모아 둔 기사: 피드에서 사라진 것만 보태고, 이미 
   // 피드가 실패한 날에도 모아 둔 기사는 쓰고, 실패 표시는 남긴다.
   const [f] = addPooled([{ source: { name: '가' }, items: [], error: 'HTTP 500' }], pool);
   assert.deepEqual([f.items.length, f.error], [3, 'HTTP 500']);
+});
+
+test('날짜 달력: 요일 자리, 기록 있는 날만 링크, 여러 달', () => {
+  const html = dayCalendar([{ date: '2026-12-25', n: 3 }, { date: '2026-12-01', n: 0 }, { date: '2026-11-30', n: 2 }], '2026-12-01', 'fin-');
+  assert.equal(html.match(/<table/g).length, 2);
+  // 2026년 12월 1일은 화요일이라 앞에 빈칸이 둘이다.
+  assert.match(html, /data-month="2026-12" data-on>.*?<tbody><tr><td><\/td><td><\/td><td><a href="fin-2026-12-01\.html" aria-label="12월 1일 화요일, 0건" aria-current="date">1<\/a>/);
+  assert.match(html, /aria-label="12월 25일 금요일, 3건, 최신"/);
+  assert.match(html, /<td><span>2<\/span><\/td>/);
+  for (const row of html.match(/<tr>(?:<td>.*?<\/td>)+<\/tr>/g)) assert.equal(row.match(/<td>/g).length, 7);
+  assert.equal(dayCalendar([{ date: '2026-12-25', n: 3 }], '2026-12-25'), '');
 });

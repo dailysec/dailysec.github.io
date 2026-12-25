@@ -1,5 +1,6 @@
 // 웹사이트의 각 화면. 자바스크립트가 꺼져 있어도 본문은 모두 보인다.
 import { dailyCharts, miniChart } from './chart.js';
+import { dayCalendar } from './day-calendar.js';
 import { CATEGORY_ORDER, CONFIRMED, OTHER, RULES, SCALE, THRESHOLD, byPriority } from './analyze.js';
 import { action, conditions, excerpt, facts } from './facts.js';
 import { finGroup } from './fin-groups.js';
@@ -43,7 +44,7 @@ export function page({ title, current, body, generatedAt, date, tools = false, c
 <meta name="referrer" content="no-referrer"><meta name="description" content="${on.about}">
 <title>${esc(title)}</title><link rel="stylesheet" href="style.css"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="manifest" href="manifest.webmanifest">
 ${service === 'fin' ? '' : service === 'ai' ? '<link rel="alternate" type="application/rss+xml" title="AI 브리핑" href="ai-feed.xml"><script src="ai.js" defer></script>' : `<link rel="alternate" type="application/rss+xml" title="보안 브리핑" href="feed.xml"><link rel="alternate" type="application/rss+xml" title="보안 브리핑 긴급" href="urgent.xml">
-<script src="vendors.js" defer></script><script src="app.js" defer></script>`}${tools ? '<script src="tools.js" defer></script>' : ''}</head>
+<script src="vendors.js" defer></script><script src="app.js" defer></script>`}${tools ? '<script src="tools.js" defer></script>' : ''}${body.includes('<details class="cal">') ? '<script src="cal.js" defer></script>' : ''}</head>
 <body${service === 'sec' ? '' : ` class="${service}"`}><a class="skip" href="#main">본문으로 건너뛰기</a>
 <header class="bar"><div class="svc"><nav class="wrap" aria-label="서비스">${services}</nav></div><div class="wrap"><nav aria-label="${on.name} 메뉴">${nav}</nav></div></header>
 <main id="main" class="wrap">${body}</main>
@@ -129,7 +130,7 @@ export function dayPage(b, { prev, next, latest = true, earlier = () => [], head
   const late = b.runs?.length > 1 ? b.issues.filter((i) => i.added > b.runs[0]).length : 0;
   const body = `
 <div class="dateline"><h1>${longDate(b.date)}</h1><p>${b.backfilledAt ? '' : `${kst(b.generatedAt, { timeStyle: 'short' })} 갱신 · `}기사 ${b.articleCount}건을 이슈 ${b.issues.length}건으로 정리 (${summaryLine(b)})</p>
-<nav aria-label="날짜 이동">${prev ? `<a href="${prev}.html" rel="prev">← ${shortDate(prev)}</a>` : ''}${next ? `<a href="${next}.html" rel="next">${shortDate(next)} →</a>` : ''}${latest ? '' : '<a href="./">최신</a>'}${days.length > 1 ? '<a href="trends.html#daily">일별 그래프</a>' : ''}</nav></div>
+<nav aria-label="날짜 이동">${prev ? `<a href="${prev}.html" rel="prev">← ${shortDate(prev)}</a>` : ''}${next ? `<a href="${next}.html" rel="next">${shortDate(next)} →</a>` : ''}${latest ? '' : '<a href="./">최신</a>'}${dayCalendar(days.map((d) => ({ date: d.date, n: d.issues.length })), b.date)}${days.length > 1 ? '<a href="trends.html#daily">일별 그래프</a>' : ''}</nav></div>
 ${health(b)}
 <p class="notice" id="stale" hidden></p>
 ${head}
