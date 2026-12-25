@@ -11,6 +11,7 @@ import { clip, count, esc } from './render.js';
 import { schedule, toIcs } from './reference.js';
 import { aiFiles, prepare } from './ai-pages.js';
 import { finFeed, finPage } from './fin-page.js';
+import { headlines } from './ai-news.js';
 import { productFiles } from './products.js';
 import { caseFile, caseFiles, timeline } from './case-pages.js';
 import { cases } from './report.js';
@@ -74,6 +75,16 @@ export async function buildSite(from, to, ref = {}, ai = []) {
   for (const [name, body] of aiFiles(ai, rss)) out.set(name, body);
   const aiDays = prepare(ai);
   out.set('fin.html', finPage(days, aiDays));
+  // 두 서비스의 첫 화면 옆 칸에 다른 서비스의 오늘 주요 소식을 짧게 보여 준다.
+  const box = (title, href, more, list) => list.length ? `<section><h2>${title}</h2><ul class="kev">${list.map(([h, t]) => `<li><a href="${h}"${/[가-힣]/.test(t) ? '' : ' lang="en"'}>${esc(clip(t, 80))}</a></li>`).join('')}</ul><p><a href="${href}">${more}</a></p></section>` : '';
+  const addBox = (file, html) => { if (html && out.get(file)?.includes('</aside></div>')) out.set(file, out.get(file).replace('<aside>', () => `<aside>\n${html}`)); };
+  if (aiDays[0]) {
+    const html = box('오늘의 AI 주요 소식', 'ai.html', 'AI 브리핑 보기', headlines(aiDays[0].issues, 3).map((i) => [`ai-${aiDays[0].date}.html#n-${i.id}`, i.title]));
+    for (const f of ['index.html', `${days[0].date}.html`]) addBox(f, html);
+    const sec = days[0].issues.filter((i) => i.level === '긴급' && i.category !== OTHER).slice(0, 3);
+    const html2 = box('오늘의 보안 긴급 이슈', './', '보안 브리핑 보기', sec.map((i) => [`${days[0].date}.html#i-${i.id}`, i.title]));
+    for (const f of ['ai.html', `ai-${aiDays[0].date}.html`]) addBox(f, html2);
+  }
   out.set('fin-feed.xml', rss('금융·신용 업계 소식', 'fin-feed.xml', finFeed(days, aiDays), '보안·AI 브리핑 가운데 신용정보·결제·금융 소식'));
   out.set('kev.json', JSON.stringify(ref.kev ?? []));
   out.set('eol.json', JSON.stringify(ref.eol ?? []));
