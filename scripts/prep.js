@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { prepare, trends } from '../src/ai-pages.js';
-import { decode, parseRss } from '../src/collect.js';
+import { collect, decode, parseRss } from '../src/collect.js';
 import { headlines } from '../src/ai-news.js';
 import { excerpt } from '../src/facts.js';
 import { FIN_GROUPS } from '../src/fin-groups.js';
@@ -71,16 +71,23 @@ async function search() {
   const out = [];
   for (const [group, words] of SEARCH) {
     const seen = new Map();
-    for (const w of words) {
+    // 세 낱말씩 함께 찾는다.
+    const lists = [];
+    for (let n = 0; n < words.length; n += 3) {
+      lists.push(...await Promise.all(words.slice(n, n + 3).map(async (w) => {
       try {
         const r = await fetch(`https://news.google.com/rss/search?q=${encodeURIComponent(`"${w}" when:90d`)}&hl=ko&gl=KR&ceid=KR:ko`, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; news-reader)' }, signal: AbortSignal.timeout(20000) });
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        for (const i of parseRss(await r.text(), { name: '검색', region: '국내', kind: '언론' })) {
+        return [w, parseRss(await r.text(), { name: '검색', region: '국내', kind: '언론' })];
+      } catch (e) { console.error(`검색 '${w}' 실패: ${e.message}`); return [w, []]; }
+      })));
+      await new Promise((r) => setTimeout(r, 400));
+    }
+    for (const [w, list] of lists) {
+        for (const i of list) {
           const m = i.title.match(/^(.*) - ([^-]+)$/), title = (m?.[1] ?? i.title).trim(), key = title.replace(/\W/g, '');
           if (!seen.has(key)) seen.set(key, { word: w, title, source: m?.[2]?.trim() ?? '', link: i.link, time: i.time });
         }
-      } catch (e) { console.error(`검색 '${w}' 실패: ${e.message}`); }
-      await new Promise((r) => setTimeout(r, 400));
     }
     out.push([group, [...seen.values()].sort((a, b) => (b.time ?? 0) - (a.time ?? 0))]);
   }
@@ -94,6 +101,25 @@ if (!process.argv.includes('--no-search')) {
     return hits.length ? `### ${w} (${hits.length}건)\n\n${hits.map((x) => `- **${day(x.time)}** [${md(x.title)}](${x.link}) · ${md(x.source)}`).join('\n')}` : '';
   }).filter(Boolean).join('\n\n')}`).join('\n\n');
   write('09-검색 기사.md', `${head('회사 이름으로 찾은 기사', '최근 90일 뉴스 검색 결과입니다. 사이트에 모이지 않은 매체의 기사도 있습니다. 같은 제목은 한 번만 적었습니다. 이 PC에만 둡니다.')}\n${body}`, `회사 이름으로 찾은 기사: ${found.reduce((n, [, l]) => n + l.length, 0)}건`);
+}
+
+// GitHub 서버의 요청을 받지 않아 사이트에는 싣지 못하는 매체. 이 PC에서 공개 RSS만 읽고, 피드에서 사라진 기사도 남도록 data/에 쌓아 둔다.
+const EXTRA = [{ name: '디지털데일리', url: 'https://www.ddaily.co.kr/rss.xml' }], KEPT = 'data/prep-extra.json';
+if (!process.argv.includes('--no-search')) {
+  const kinds = [['금융·신용', 'fin'], ['보안', true], ['AI', 'ai']];
+  let kept = [];
+  try { kept = JSON.parse(readFileSync(KEPT, 'utf8')); } catch { /* 처음 실행 */ }
+  const seen = new Map(kept.map((i) => [i.link, i]));
+  for (const [kind, only] of kinds) for (const r of await collect(EXTRA.map((s) => ({ ...s, type: 'rss', region: '국내', kind: '언론', only })))) {
+    if (r.error) console.error(`${r.source.name} 실패: ${r.error}`);
+    // 한 기사는 먼저 맞는 묶음에 한 번만 둔다.
+    for (const i of r.items) if (!seen.has(i.link)) seen.set(i.link, { kind, title: i.title, link: i.link, source: i.source, time: i.time, summary: excerpt(i.summary, 220) });
+  }
+  const list = [...seen.values()].sort((a, b) => (b.time ?? 0) - (a.time ?? 0));
+  mkdirSync('data', { recursive: true });
+  writeFileSync(KEPT, JSON.stringify(list));
+  const day = (t) => (t ? new Date(t + 9 * 3600e3).toISOString().slice(0, 10) : '');
+  write('12-추가 매체 기사.md', `${head('추가 매체 기사', '사이트에 싣지 못하는 매체의 기사입니다. 자료를 만들 때마다 쌓입니다. 이 PC에만 둡니다.')}\n${kinds.map(([k]) => { const l = list.filter((i) => i.kind === k); return `## ${k} (${l.length}건)\n\n${l.map((i) => `- **${day(i.time)}** [${md(i.title)}](${i.link}) · ${md(i.source)}${i.summary ? `\n  - ${md(i.summary)}` : ''}`).join('\n') || '- 아직 없음'}`; }).join('\n\n')}`, `추가 매체 기사: ${list.length}건`);
 }
 
 // 금융보안원의 안내서·연구·보고서 목록. 자주 올라오지 않으므로 매일 모으지 않고 자료를 만들 때 전체를 받는다.
