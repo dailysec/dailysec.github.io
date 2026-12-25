@@ -31,6 +31,10 @@ npm run brief
 - `src/ai-run.js`가 기사를 `ai-briefings/날짜.json`에 저장하고, `src/ai-pages.js`가 화면을 만듭니다.
 - 묶기·분류·순서 규칙과 회사·주제 이름은 `src/ai-news.js`에 있습니다. 고치면 지난 날짜에도 적용됩니다.
 
+## 금융·신용 업계 화면
+
+`fin.html`은 새로 수집하지 않고, 보안·AI 브리핑에 실린 소식 가운데 신용정보·결제·금융 관련 소식을 제목의 낱말로 다시 골라 보여 줍니다. 고르는 규칙은 `src/fin-groups.js`, 화면과 RSS(`fin-feed.xml`)는 `src/fin-page.js`에 있습니다.
+
 ## 임원 보고용 리포트
 
 `report.html`에 최근 7일, 이번 달, 지난주와 그 이전 기간의 요약이 있습니다. `src/report.js`가 집계하고 `src/report-page.js`가 화면과 CSV·JSON(`report-data/`)을 만듭니다.
