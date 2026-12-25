@@ -51,6 +51,6 @@ export function productFiles(days, ref) {
 <p>제품 하나의 최근 이슈, 실제 악용된 취약점, 지원 종료일을 한곳에서 봅니다. 쓰는 제품만 모아 보려면 <a href="my.html">내 점검</a>에 등록하세요.</p>
 <div class="tools js" hidden><label class="grow"><span class="vh">제품 이름</span><input id="prodq" type="search" placeholder="제품이나 제조사 이름" autocomplete="off"></label><span id="status" role="status"></span></div>
 <table class="prods"><thead><tr><th scope="col">제품</th><th scope="col">긴급</th><th scope="col">이슈</th><th scope="col">악용(CISA)</th><th scope="col">가장 최근 이슈</th></tr></thead><tbody>${sorted.map(row).join('')}</tbody></table>
-<p class="note">긴급과 이슈는 보관 중인 브리핑(최근 90일까지) 기준입니다. 목록에 없는 제품은 <a href="archive.html">검색</a>에서 찾으세요. 제품별 RSS 주소는 각 제품 화면에 있습니다.</p>` });
+<p class="note">긴급과 이슈는 보관 중인 브리핑(최근 180일까지) 기준입니다. 목록에 없는 제품은 <a href="archive.html">검색</a>에서 찾으세요. 제품별 RSS 주소는 각 제품 화면에 있습니다.</p>` });
   return [['products.html', index], ...all.map((p) => [productFile(p.names), productPage(p, days[0].date)])];
 }

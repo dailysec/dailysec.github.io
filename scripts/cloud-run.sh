@@ -2,7 +2,7 @@
 # GitHub Actions에서 실행한다. 이전 기록은 저장소의 data 브랜치에 보관한다.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-KEEP_DAYS=90
+KEEP_DAYS=180
 
 code=0
 git ls-remote --exit-code --heads origin data >/dev/null || code=$?

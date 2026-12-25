@@ -1,5 +1,5 @@
-// 피드에 남아 있지 않은 지난 기사를 목록 화면과 피드 페이지 넘김으로 모은다. src/backfill.js만 쓴다.
-import { findCves, parseDate, parseRss, toText } from './collect.js';
+// 피드에 남아 있지 않은 지난 기사를 목록 화면과 피드 페이지 넘김으로 모은다. src/backfill.js와 src/news-backfill.js가 쓴다.
+import { findCves, parseBoard, parseDate, parseRss, toText } from './collect.js';
 
 const DAY = 86400e3;
 const iso = (t) => new Date(t + 9 * 3600e3).toISOString().slice(0, 10);
@@ -26,7 +26,7 @@ const article = (s, { title, link, summary = '', date, more = '' }) => {
 
 // 국내 매체가 많이 쓰는 기사 목록. 날짜가 없는 줄(인기 기사 등)은 버린다.
 export function parseList(html, source, base, year) {
-  return html.split(/<li\b/).slice(1).flatMap((li) => {
+  return html.split(/<li\b|<div class="table-row"/).slice(1).flatMap((li) => {
     const link = li.match(/href="([^"]*articleView\.html\?idxno=\d+)/)?.[1];
     const title = [...li.matchAll(/<a[^>]+articleView[^>]*>([\s\S]*?)<\/a>/g)].map((m) => m[1]).find((x) => !/<img/.test(x) && toText(x));
     const d = li.match(/(?:(\d{4})[.-])?(\d\d)[.-](\d\d) (\d\d:\d\d)/);
@@ -114,16 +114,30 @@ const theRecord = async (source, from) => {
   return { items };
 };
 
-// 여기 없는 곳은 지금 피드에 담긴 글만 쓴다.
+const etnewsList = (id1, id2) => byPage((p) => `https://www.etnews.com/news/section.html?id1=${id1}&id2=${id2}&page=${p}`, etnews, 250);
+const zdnetKeys = (...words) => merge(...words.map((k) => byPage((p) => `https://zdnet.co.kr/newskey/?lstcode=${encodeURIComponent(k)}&page=${p}`, zdnet, 100)));
+const board = (url) => byPage((p) => `${url}${p}`, (html, s) => parseBoard(html, s), 40);
+
+// 여기 없는 곳은 지금 피드에 담긴 글만 쓴다. 지난 목록을 자동으로 읽지 말라고 한 곳(robots.txt: 디지털투데이, SecurityWeek, The Decoder, Securelist)은 넣지 않는다.
 export const ARCHIVES = {
   AI타임스: byDay('www.aitimes.com'), 인공지능신문: byDay('www.aitimes.kr'), 대한금융신문: byDay('www.kbanker.co.kr'), 인사이트코리아: byDay('www.insightkorea.co.kr'),
   보안뉴스: byDay('www.boannews.com'), 데일리시큐: byDay('www.dailysecu.com'), 블로터: byDay('www.bloter.net'), 아이티데일리: byDay('www.itdaily.kr'),
-  전자신문: byPage((p) => `https://www.etnews.com/news/section.html?id1=04&id2=045&page=${p}`, etnews),
-  지디넷코리아: merge(...['보안', '해킹', '개인정보'].map((k) => byPage((p) => `https://zdnet.co.kr/newskey/?lstcode=${encodeURIComponent(k)}&page=${p}`, zdnet, 15))),
+  데이터넷: byDay('www.datanet.co.kr'), 내외경제TV: byDay('www.nbntv.co.kr'), 녹색경제신문: byDay('www.greened.kr'),
+  전자신문: etnewsList('04', '045'),
+  지디넷코리아: zdnetKeys('보안', '해킹', '개인정보'),
   'KISA 보호나라': byPage((p) => `https://www.boho.or.kr/kr/bbs/list.do?menuNo=205020&bbsId=B0000133&pageIndex=${p}`, kisa, 15),
   바이라인네트워크: feed('https://byline.network/feed/'),
   'The Hacker News': byPage((p) => `https://thehackernews.com/feeds/posts/default?max-results=50&start-index=${(p - 1) * 50 + 1}`, blogger, 10),
-  SecurityWeek: feed('https://www.securityweek.com/feed/'),
+  CyberScoop: feed('https://cyberscoop.com/feed/'), 'Microsoft Security': feed('https://www.microsoft.com/en-us/security/blog/feed/'),
+  'Unit 42': feed('https://unit42.paloaltonetworks.com/feed/'), 'AhnLab ASEC': feed('https://asec.ahnlab.com/ko/feed/'),
   'The Record': theRecord,
   'SANS ISC': async (s, from, to) => ({ items: (await Promise.all([...new Set([from, to].map((t) => iso(t).slice(0, 7)))].map((m) => get(`https://isc.sans.edu/diaryarchive.html?year=${m.slice(0, 4)}&month=${Number(m.slice(5))}`)))).flatMap((h) => sans(h, s)) }),
+  TechCrunch: feed('https://techcrunch.com/category/artificial-intelligence/feed/'), 'Ars Technica': feed('https://arstechnica.com/ai/feed/'), NVIDIA: feed('https://blogs.nvidia.com/feed/'),
+  'MIT Technology Review': feed('https://www.technologyreview.com/topic/artificial-intelligence/feed'), 'Microsoft Research': feed('https://www.microsoft.com/en-us/research/feed/'),
+  금융위원회: board('https://www.fsc.go.kr/no010101?curPage='), 금융감독원: board('https://www.fss.or.kr/fss/bbs/B0000188/list.do?menuNo=200218&pageIndex='),
+};
+// 종합 IT 매체는 브리핑마다 보는 면이 다르다.
+export const ARCHIVES_BY_KIND = {
+  ai: { ...ARCHIVES, 전자신문: etnewsList('04', '046'), 지디넷코리아: zdnetKeys('인공지능') },
+  fin: { ...ARCHIVES, 전자신문: merge(etnewsList('02', '027'), etnewsList('04', '045')), 지디넷코리아: zdnetKeys('금융', '결제', '해킹') },
 };

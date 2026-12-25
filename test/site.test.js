@@ -9,6 +9,7 @@ import { XMLParser, XMLValidator } from 'fast-xml-parser';
 import { analyze } from '../src/analyze.js';
 import { schedule, slimEol, toIcs } from '../src/reference.js';
 import { parseList, zdnet } from '../src/archive.js';
+import { finGroup } from '../src/fin-groups.js';
 import { chains } from '../src/chains.js';
 import { industry } from '../src/industry.js';
 import { gist } from '../src/gist.js';
@@ -301,4 +302,18 @@ test('날짜 달력: 요일 자리, 기록 있는 날만 링크, 여러 달', ()
   assert.match(html, /<td><span>2<\/span><\/td>/);
   for (const row of html.match(/<tr>(?:<td>.*?<\/td>)+<\/tr>/g)) assert.equal(row.match(/<td>/g).length, 7);
   assert.equal(dayCalendar([{ date: '2026-12-25', n: 3 }], '2026-12-25'), '');
+});
+
+test('지난 기사 목록: 표 모양으로 쓰는 매체도 줄마다 읽는다', () => {
+  const row = (n, t) => `<div class="table-row"><div class="list-titles table-cell"><small class="list-section">[경제]</small><a href="/news/articleView.html?idxno=${n}" class="links"><strong>${t}</strong></a></div><div class="list-dated table-cell">기자 | 2026-11-05 22:2${n}</div></div>`;
+  const list = parseList(`<li><a href="/">처음</a></li>${row(1, '첫 기사')}${row(2, '둘째 기사')}`, { name: 'x' }, 'https://example.com/news/', '2026');
+  assert.deepEqual(list.map((i) => [i.title, i.link]), [['첫 기사', 'https://example.com/news/articleView.html?idxno=1'], ['둘째 기사', 'https://example.com/news/articleView.html?idxno=2']]);
+});
+
+test('나이스 그룹: 편입한 계열사와 NICE만 쓴 제목도 묶고, 영어 낱말 nice는 묶지 않는다', () => {
+  const g = (title) => finGroup({ title, articles: [] }, true);
+  assert.equal(g('KIS정보통신서도 개인정보 유출'), '나이스 그룹');
+  assert.equal(g('PEF 끌어들인 NICE의 셈법'), '나이스 그룹');
+  assert.equal(g('NHN KCP, 블록체인 특허 등록'), '동종 업계');
+  assert.notEqual(g('A nice bank breach'), '나이스 그룹');
 });

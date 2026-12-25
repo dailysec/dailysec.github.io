@@ -89,7 +89,7 @@ export async function buildSite(from, to, ref = {}, ai = [], fin = []) {
   out.set('kev.json', JSON.stringify(ref.kev ?? []));
   out.set('eol.json', JSON.stringify(ref.eol ?? []));
   // 없는 주소는 경로 깊이를 알 수 없어 기준 주소를 박아 둔다.
-  out.set('404.html', page({ title: '없는 페이지 | 보안 브리핑', body: '<h1>없는 페이지입니다</h1><p>브리핑은 90일 동안 보관됩니다. <a href="./">최신 브리핑 보기</a></p>' })
+  out.set('404.html', page({ title: '없는 페이지 | 보안 브리핑', body: '<h1>없는 페이지입니다</h1><p>브리핑은 180일 동안 보관됩니다. <a href="./">최신 브리핑 보기</a></p>' })
     .replace("base-uri 'none'", `base-uri ${new URL(URL_BASE).origin}`).replace('<title>', `<base href="${esc(URL_BASE)}"><title>`));
   out.set('search.json', JSON.stringify(days.flatMap((b) => b.issues.map((i) => ({ d: b.date, i: i.id, l: i.level, c: i.category, t: i.title, s: clip(i.summary, 120), v: i.cves,
     p: [...new Set(i.cves.map((c) => i.info?.[c]?.product).filter(Boolean))], o: i.sources, g: gist(i) || undefined, k: i.course?.file })))));
