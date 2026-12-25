@@ -1,0 +1,99 @@
+// 사이트에 모인 기록 전체로 PC에 둘 준비 자료를 만든다. 결과는 prep/ 폴더에만 쓰고 올리지 않는다(.gitignore).
+// 사용: node scripts/prep.js            → 저장소의 data 브랜치에서 최신 기록을 받아 만든다
+//       node scripts/prep.js --local    → 이 PC의 briefings/, ai-briefings/, fin-briefings/ 를 그대로 쓴다
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { prepare, trends } from '../src/ai-pages.js';
+import { headlines } from '../src/ai-news.js';
+import { excerpt } from '../src/facts.js';
+import { FIN_GROUPS } from '../src/fin-groups.js';
+import { FIN_REST, finItems, prepareFin } from '../src/fin-page.js';
+
+const OUT = 'prep', DATE = /^\d{4}-\d\d-\d\d\.json$/;
+const URL = (process.env.SITE_URL || 'https://dailysec.github.io').replace(/\/+$/, '');
+
+// 기록 읽기: data 브랜치(기본) 또는 이 PC의 폴더.
+function load() {
+  const dirs = ['briefings', 'ai-briefings', 'fin-briefings'];
+  if (process.argv.includes('--local')) {
+    return dirs.map((d) => { try { return readdirSync(d).filter((f) => DATE.test(f)).map((f) => JSON.parse(readFileSync(join(d, f), 'utf8'))); } catch { return []; } });
+  }
+  execFileSync('git', ['fetch', '-q', '--depth', '1', 'origin', 'data'], { stdio: 'inherit' });
+  const files = execFileSync('git', ['ls-tree', '-r', '--name-only', 'FETCH_HEAD'], { encoding: 'utf8' }).split('\n');
+  const show = (p) => JSON.parse(execFileSync('git', ['show', `FETCH_HEAD:${p}`], { encoding: 'utf8', maxBuffer: 64e6 }));
+  return dirs.map((d) => files.filter((f) => f.startsWith(`${d}/`) && DATE.test(f.slice(d.length + 1))).map(show));
+}
+
+const [sec, aiRaw, finRaw] = load();
+sec.sort((a, b) => b.date.localeCompare(a.date));
+const ai = prepare(aiRaw), fin = prepareFin(finRaw);
+const items = finItems(sec, ai, fin, 3650);
+const all = [...sec, ...aiRaw, ...finRaw].map((d) => d.date).sort();
+const period = all.length ? `${all[0]} ~ ${all.at(-1)}` : '기록 없음';
+const md = (s) => String(s ?? '').replace(/\s+/g, ' ').replace(/([[\]|*_`<>])/g, '\\$1').trim();
+const sources = (i) => [...new Set(i.articles.map((a) => a.source))].join(', ');
+const line = ({ i, date, from }) => {
+  const s = excerpt(i.summary ?? '', 220);
+  return `- **${date}** [${md(i.title)}](${i.articles[0].link}) · ${md(sources(i))} · ${from}${i.articles.length > 1 ? ` · 기사 ${i.articles.length}건` : ''}${s ? `\n  - ${md(s)}` : ''}`;
+};
+const head = (title, note) => `# ${title}\n\n기간: ${period} · 만든 시각: ${new Date().toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' })}\n\n${note}\n`;
+
+rmSync(OUT, { recursive: true, force: true });
+mkdirSync(OUT, { recursive: true });
+const files = [];
+const write = (name, text, what) => { writeFileSync(join(OUT, name), `${text.trim()}\n`); files.push([name, what]); };
+
+// 금융·신용 묶음별 파일
+const byGroup = (g) => items.filter((x) => x.group === g);
+const groupFile = (n, groups, title, note) => {
+  const body = groups.map((g) => { const l = byGroup(g); return `## ${g} (${l.length}건)\n\n${l.map(line).join('\n') || '- 아직 없음'}`; }).join('\n\n');
+  write(`${n}-${title.replace(/[\\/:*?"<>|·]/g, '_')}.md`, `${head(title, note)}\n${body}`, `${title}: ${groups.map((g) => byGroup(g).length).reduce((a, b) => a + b, 0)}건`);
+};
+const G = FIN_GROUPS.map(([g]) => g);
+groupFile('01', [G[0]], '나이스 그룹 소식', '나이스 그룹 계열사 이름이 제목에 나온 소식입니다. 날짜가 최신인 것이 위에 옵니다.');
+groupFile('02', [G[1]], '동종 업계와 경쟁사', '신용평가·신용정보·결제(VAN/PG) 업계의 다른 회사 소식입니다.');
+groupFile('03', [G[2], G[5]], '신용정보와 금융 규제', '신용평가, 신용정보, 연체·채무조정, 마이데이터, 금융 당국의 규제 소식입니다.');
+groupFile('04', [G[4]], '결제와 전자금융', '결제, PG·VAN, 카드, 간편결제, 가상자산·토큰증권 소식입니다.');
+groupFile('05', [G[3]], '금융권 정보보호와 유출 사고', '금융·결제와 관련된 해킹, 정보 유출, 피싱 소식입니다.');
+groupFile('06', [G[6], G[7]], '금융권 AI·디지털과 업계 동향', '금융사의 AI·디지털 전환과 은행·보험·증권 업계 소식입니다.');
+
+// 보안 브리핑: 긴급·주의 이슈 날짜별
+const secBody = sec.map((b) => {
+  const top = b.issues.filter((i) => i.level !== '참고' && i.category !== '업계·기타');
+  return top.length ? `## ${b.date} (긴급 ${top.filter((i) => i.level === '긴급').length} · 주의 ${top.filter((i) => i.level === '주의').length})\n\n${top.map((i) => `- [${i.level}] [${md(i.title)}](${i.articles[0].link}) · ${md(i.category)} · ${md(i.sources.join(', '))}${i.reasons?.length ? ` · 근거: ${md(i.reasons.slice(0, 3).join(', '))}` : ''}`).join('\n')}` : '';
+}).filter(Boolean).join('\n\n');
+write('07-보안 주요 이슈.md', `${head('보안 주요 이슈', '보안 브리핑의 긴급·주의 이슈를 날짜별로 모았습니다.')}\n${secBody}`, `보안 주요 이슈: ${sec.length}일치`);
+
+// AI 브리핑: 흐름과 날짜별 주요 소식
+const t = ai.length ? trends(ai) : { rows: [], dates: [] };
+const aiBody = `## 최근 7일 많이 나온 회사·주제\n\n| 이름 | 건수 | 대표 소식 |\n|---|---|---|\n${t.rows.slice(0, 25).map((r) => `| ${md(r.name)} | ${r.total} | ${r.top.map(({ i }) => md(i.title)).join(' / ')} |`).join('\n')}\n\n${ai.map((d) => `## ${d.date}\n\n${headlines(d.issues).map((i) => `- [${md(i.title)}](${i.articles[0].link}) · ${md(i.category)} · ${md(sources(i))}`).join('\n')}`).join('\n\n')}`;
+write('08-AI 흐름.md', `${head('AI 흐름', 'AI 브리핑의 회사·주제별 흐름과 날짜별 주요 소식입니다.')}\n${aiBody}`, `AI 흐름: ${ai.length}일치`);
+
+// 엑셀에서 열 수 있는 전체 목록
+const csv = (v) => `"${String(v ?? '').replace(/"/g, '""').replace(/\s+/g, ' ')}"`;
+const rows = [
+  ...sec.flatMap((b) => b.issues.map((i) => [b.date, '보안', i.level, i.category, i.title, i.sources.join(', '), i.articles[0].link, `${URL}/${b.date}.html#i-${i.id}`])),
+  ...ai.flatMap((d) => d.issues.map((i) => [d.date, 'AI', '', i.category, i.title, sources(i), i.articles[0].link, `${URL}/ai-${d.date}.html#n-${i.id}`])),
+  ...fin.flatMap((d) => d.issues.map((i) => [d.date, '금융·신용', '', i.group, i.title, sources(i), i.articles[0].link, `${URL}/fin-${d.date}.html#f-${i.id}`])),
+];
+writeFileSync(join(OUT, '전체 목록.csv'), `\uFEFF${[['날짜', '브리핑', '중요도', '분류', '제목', '매체', '원문', '사이트'], ...rows].map((r) => r.map(csv).join(',')).join('\r\n')}\r\n`);
+files.push(['전체 목록.csv', `세 브리핑의 소식 전체 ${rows.length}건 (엑셀용)`]);
+
+const counts = G.map((g) => `| ${g} | ${byGroup(g).length} |`).join('\n');
+write('00-먼저 읽기.md', `${head('준비 자료 목차', '사이트(보안·AI·금융·신용 브리핑)에 모인 소식을 주제별로 정리한 파일입니다. 다시 만들려면 `node scripts/prep.js`를 실행하세요.')}
+## 파일
+${files.map(([f, w]) => `- [${f}](${encodeURI(f)}) — ${w}`).join('\n')}
+
+## 금융·신용 묶음별 건수 (보안·AI 브리핑의 관련 소식 포함)
+| 묶음 | 건수 |
+|---|---|
+${counts}
+| ${FIN_REST} (금융 매체 기사 중 위에 없는 것) | ${fin.flatMap((d) => d.issues).filter((i) => i.group === FIN_REST).length} |
+
+## 기록
+- 보안 브리핑 ${sec.length}일, AI 브리핑 ${aiRaw.length}일, 금융·신용 ${finRaw.length}일
+`, '');
+files.pop();
+console.log(`준비 자료: ${OUT}/ 에 ${files.length + 1}개 파일 (${period})`);
+for (const [f, w] of files) console.log(`- ${f}: ${w}`);

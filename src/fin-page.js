@@ -22,11 +22,11 @@ export function prepareFin(raw) {
 }
 
 // 최근 30일의 관련 소식 전체. 금융 수집, 보안 브리핑, AI 브리핑에서 모은다.
-export function finItems(secDays, aiDays, finDays = []) {
+export function finItems(secDays, aiDays, finDays = [], keepDays = KEEP_DAYS) {
   const all = [...secDays, ...aiDays, ...finDays];
   if (!all.length) return [];
   const latest = Math.max(...all.map((d) => dayTime(d.date)));
-  const recent = (d) => dayTime(d.date) > latest - KEEP_DAYS * DAY;
+  const recent = (d) => dayTime(d.date) > latest - keepDays * DAY;
   const out = [
     ...finDays.filter(recent).flatMap((d) => d.issues.filter((i) => i.group !== FIN_REST).map((i) => ({ i, group: i.group, date: d.date, from: '금융', href: `fin-${d.date}.html#f-${i.id}` }))),
     ...secDays.filter(recent).flatMap((b) => b.issues.map((i) => ({ i, date: b.date, from: '보안', href: `${b.date}.html#i-${i.id}` }))),

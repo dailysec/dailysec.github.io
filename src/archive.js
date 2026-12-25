@@ -116,7 +116,7 @@ const theRecord = async (source, from) => {
 
 // 여기 없는 곳은 지금 피드에 담긴 글만 쓴다.
 export const ARCHIVES = {
-  AI타임스: byDay('www.aitimes.com'), 인공지능신문: byDay('www.aitimes.kr'),
+  AI타임스: byDay('www.aitimes.com'), 인공지능신문: byDay('www.aitimes.kr'), 대한금융신문: byDay('www.kbanker.co.kr'), 인사이트코리아: byDay('www.insightkorea.co.kr'),
   보안뉴스: byDay('www.boannews.com'), 데일리시큐: byDay('www.dailysecu.com'), 블로터: byDay('www.bloter.net'), 아이티데일리: byDay('www.itdaily.kr'),
   전자신문: byPage((p) => `https://www.etnews.com/news/section.html?id1=04&id2=045&page=${p}`, etnews),
   지디넷코리아: merge(...['보안', '해킹', '개인정보'].map((k) => byPage((p) => `https://zdnet.co.kr/newskey/?lstcode=${encodeURIComponent(k)}&page=${p}`, zdnet, 15))),
