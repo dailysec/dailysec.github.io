@@ -14,6 +14,7 @@
   {"name":"블로터","type":"rss","region":"국내","kind":"언론","only":"fin","url":"https://www.bloter.net/rss/allArticle.xml"},
   {"name":"바이라인네트워크","type":"rss","region":"국내","kind":"언론","only":"fin","url":"https://byline.network/feed/"},
   {"name":"디지털투데이","type":"rss","region":"국내","kind":"언론","only":"fin","url":"https://www.digitaltoday.co.kr/rss/allArticle.xml"},
+  {"name":"디지털데일리","type":"rss","region":"국내","kind":"언론","only":"fin","url":"https://www.ddaily.co.kr/rss.xml"},
   {"name":"보안뉴스","type":"rss","region":"국내","kind":"언론","only":"fin","url":"https://www.boannews.com/rss/allArticle.xml"},
   {"name":"아시아경제","type":"rss","region":"국내","kind":"언론","only":"fin","url":"https://www.asiae.co.kr/rss/economy.htm"},
   {"name":"이데일리","type":"rss","region":"국내","kind":"언론","only":"fin","url":"http://rss.edaily.co.kr/finance_news.xml"},

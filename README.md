@@ -33,7 +33,7 @@ npm run brief
 
 ## 금융·신용 업계 화면
 
-금융 전문지와 경제지, 금융 당국 게시판 25곳(`sources-fin.json`)에서 신용정보, 결제·전자금융, 금융 규제, 금융권 사고 기사를 매일 모읍니다(`node src/ai-run.js --kind=fin`, 저장은 `fin-briefings/날짜.json`). 종합 매체는 제목에 관련 낱말이 있는 기사만 씁니다(`src/collect.js`의 `FIN`).
+금융 전문지와 경제지, 금융 당국 게시판 26곳(`sources-fin.json`)에서 신용정보, 결제·전자금융, 금융 규제, 금융권 사고 기사를 매일 모읍니다(`node src/ai-run.js --kind=fin`, 저장은 `fin-briefings/날짜.json`). 종합 매체는 제목에 관련 낱말이 있는 기사만 씁니다(`src/collect.js`의 `FIN`).
 날짜별 화면 `fin-날짜.html`은 같은 소식을 묶어 나이스 그룹, 동종 업계, 신용평가·신용정보, 정보보호·유출 사고, 결제·전자금융, 금융 규제, 금융권 AI·디지털, 금융권 동향으로 나눕니다(`src/fin-groups.js`). `fin-recent.html`은 보안·AI 브리핑에 실린 관련 소식까지 30일치를 묶음별로 모읍니다. RSS는 `fin-feed.xml`입니다.
 
 지난 날짜는 `node src/fin-backfill.js --from=2026-12-01 --to=2026-12-22`로 채웁니다. 실제로 수집한 날은 덮어쓰지 않습니다.

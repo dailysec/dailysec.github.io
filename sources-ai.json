@@ -7,6 +7,7 @@
   {"name":"바이라인네트워크","type":"rss","region":"국내","kind":"언론","only":"ai","url":"https://byline.network/feed/"},
   {"name":"연합뉴스","type":"rss","region":"국내","kind":"언론","only":"ai","skip":"^\\[(?:인사|부고|표|게시판|포토|그래픽|특징주)","url":"https://www.yna.co.kr/rss/industry.xml","also":["https://www.yna.co.kr/rss/market.xml","https://www.yna.co.kr/rss/international.xml"]},
   {"name":"디지털투데이","type":"rss","region":"국내","kind":"언론","only":"ai","url":"https://www.digitaltoday.co.kr/rss/allArticle.xml"},
+  {"name":"디지털데일리","type":"rss","region":"국내","kind":"언론","only":"ai","url":"https://www.ddaily.co.kr/rss.xml"},
   {"name":"아이뉴스24","type":"rss","region":"국내","kind":"언론","only":"ai","url":"https://www.inews24.com/rss/news_it.xml"},
   {"name":"GeekNews","type":"rss","region":"국내","kind":"커뮤니티","only":"ai","url":"https://news.hada.io/rss/news"},
   {"name":"OpenAI","type":"rss","region":"해외","kind":"공식","url":"https://openai.com/news/rss.xml"},

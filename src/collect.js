@@ -3,6 +3,9 @@ import { XMLParser } from 'fast-xml-parser';
 const DAY = 86400e3;
 // 엔티티는 직접 푼다. 파서의 엔티티 개수 제한에 큰 피드가 걸리는 것을 피한다.
 const parser = new XMLParser({ ignoreAttributes: true, processEntities: false, parseTagValue: false });
+// 본문에 닫히지 않은 HTML을 그대로 넣는 피드용. 본문을 풀지 않고 글자째로 받는다.
+const rawParser = new XMLParser({ ignoreAttributes: true, processEntities: false, parseTagValue: false, stopNodes: ['rss.channel.item.description', 'rss.channel.item.content:encoded'] });
+const readXml = (xml) => { try { return parser.parse(xml); } catch { return rawParser.parse(xml); } };
 const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', hellip: '…', middot: '·',
   lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”', ndash: '–', mdash: '—' };
 
@@ -15,7 +18,7 @@ export function decode(s) {
 }
 
 export function toText(v) {
-  const s = decode(String(v ?? ''));
+  const s = decode(String(v ?? '').replace(/<!\[CDATA\[|\]\]>/g, ''));
   return decode(s.replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, ' ').replace(/<\/?[a-z!][^>]*>/gi, ' '))
     .replace(/\s+/g, ' ').trim();
 }
@@ -52,12 +55,12 @@ function fromAtom(xml) {
 }
 
 export function parseRss(xml, source) {
-  const channel = parser.parse(xml)?.rss?.channel ?? (/<feed[\s>]/.test(xml.slice(0, 2000)) ? fromAtom(xml) : null);
+  const channel = readXml(xml)?.rss?.channel ?? (/<feed[\s>]/.test(xml.slice(0, 2000)) ? fromAtom(xml) : null);
   if (!channel) throw new Error('RSS 형식이 아님');
   return [channel.item ?? []].flat().map((it) => {
     const title = toText(it.title);
     const body = toText(it.description || it['content:encoded'])
-      .replace(/\s*The post .{0,300}? appeared first on .{0,80}$/, '').replace(/\s*\[(?:\.\.\.|…)\]\s*$/, '…');
+      .replace(/^\[디지털데일리 [^\]]{2,20}기자\]\s*/, '').replace(/\s*The post .{0,300}? appeared first on .{0,80}$/, '').replace(/\s*\[(?:\.\.\.|…)\]\s*$/, '…');
     const full = toText(it['content:encoded']);
     return {
       source: source.name, region: source.region, weight: source.weight, title,

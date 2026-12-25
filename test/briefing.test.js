@@ -23,6 +23,9 @@ test('RSS: CDATA, 엔티티, 잘못된 링크 처리', () => {
   assert.equal(r[0].summary, '본문 CVE-2026-12345');
   assert.deepEqual(r[0].cves, ['CVE-2026-12345']);
   assert.throws(() => parseRss('<html></html>', src));
+  // 본문에 닫히지 않은 HTML이 많이 섞인 피드도 읽는다(디지털데일리).
+  const messy = `<rss><channel>${'<item><title>가</title><link>https://a.test/1</link><description><![CDATA[[디지털데일리 홍길동기자] 본문]]></description></item>'}<item><title>나</title><link>https://a.test/2</link><description>${'<div>'.repeat(150)}본문 둘</description></item></channel></rss>`;
+  assert.deepEqual(parseRss(messy, src).map((i) => i.summary), ['본문', '본문 둘']);
 });
 
 test('날짜: 한국 시간, 날짜만 있는 경우, 잘못된 값', () => {
