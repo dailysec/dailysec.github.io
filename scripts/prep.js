@@ -1,10 +1,13 @@
 // 사이트에 모인 기록 전체로 PC에 둘 준비 자료를 만든다. 결과는 prep/ 폴더에만 쓰고 올리지 않는다(.gitignore).
 // 사용: node scripts/prep.js            → 저장소의 data 브랜치에서 최신 기록을 받아 만든다
 //       node scripts/prep.js --local    → 이 PC의 briefings/, ai-briefings/, fin-briefings/ 를 그대로 쓴다
+//       --no-search                     → 뉴스 검색(아래 SEARCH)을 건너뛴다
+// 뉴스 검색 결과는 이 PC의 자료에만 넣고 사이트에는 싣지 않는다.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { prepare, trends } from '../src/ai-pages.js';
+import { parseRss } from '../src/collect.js';
 import { headlines } from '../src/ai-news.js';
 import { excerpt } from '../src/facts.js';
 import { FIN_GROUPS } from '../src/fin-groups.js';
@@ -57,6 +60,41 @@ groupFile('03', [G[2], G[5]], '신용정보와 금융 규제', '신용평가, �
 groupFile('04', [G[4]], '결제와 전자금융', '결제, PG·VAN, 카드, 간편결제, 가상자산·토큰증권 소식입니다.');
 groupFile('05', [G[3]], '금융권 정보보호와 유출 사고', '금융·결제와 관련된 해킹, 정보 유출, 피싱 소식입니다.');
 groupFile('06', [G[6], G[7]], '금융권 AI·디지털과 업계 동향', '금융사의 AI·디지털 전환과 은행·보험·증권 업계 소식입니다.');
+
+// 회사 이름으로 뉴스를 검색한다. 사이트의 출처에 없는 매체 기사까지 모은다.
+const SEARCH = [
+  ['나이스 그룹', ['나이스홀딩스', '나이스평가정보', 'NICE평가정보', '나이스신용평가', '나이스정보통신', '나이스페이먼츠', '나이스디앤비', '나이스씨엠에스', '나이스피앤아이', '나이스그룹']],
+  ['신용정보 업계', ['코리아크레딧뷰로', 'KCB 신용평가', '한국기업평가', '한국신용평가', '한국신용데이터', '개인신용평가', '대안신용평가', '신용정보법', '마이데이터']],
+  ['결제 업계', ['KG이니시스', 'NHN KCP', '토스페이먼츠', 'KICC 한국정보통신', '스마트로', '다날', '헥토파이낸셜', 'PG사', 'VAN사']],
+];
+async function search() {
+  const out = [];
+  for (const [group, words] of SEARCH) {
+    const seen = new Map();
+    for (const w of words) {
+      try {
+        const r = await fetch(`https://news.google.com/rss/search?q=${encodeURIComponent(`"${w}" when:90d`)}&hl=ko&gl=KR&ceid=KR:ko`, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; news-reader)' }, signal: AbortSignal.timeout(20000) });
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        for (const i of parseRss(await r.text(), { name: '검색', region: '국내', kind: '언론' })) {
+          const m = i.title.match(/^(.*) - ([^-]+)$/), title = (m?.[1] ?? i.title).trim(), key = title.replace(/\W/g, '');
+          if (!seen.has(key)) seen.set(key, { word: w, title, source: m?.[2]?.trim() ?? '', link: i.link, time: i.time });
+        }
+      } catch (e) { console.error(`검색 '${w}' 실패: ${e.message}`); }
+      await new Promise((r) => setTimeout(r, 400));
+    }
+    out.push([group, [...seen.values()].sort((a, b) => (b.time ?? 0) - (a.time ?? 0))]);
+  }
+  return out;
+}
+if (!process.argv.includes('--no-search')) {
+  const found = await search();
+  const day = (t) => (t ? new Date(t + 9 * 3600e3).toISOString().slice(0, 10) : '');
+  const body = found.map(([g, l]) => `## ${g} (${l.length}건)\n\n${SEARCH.find(([n]) => n === g)[1].map((w) => {
+    const hits = l.filter((x) => x.word === w);
+    return hits.length ? `### ${w} (${hits.length}건)\n\n${hits.map((x) => `- **${day(x.time)}** [${md(x.title)}](${x.link}) · ${md(x.source)}`).join('\n')}` : '';
+  }).filter(Boolean).join('\n\n')}`).join('\n\n');
+  write('09-검색 기사.md', `${head('회사 이름으로 찾은 기사', '최근 90일 뉴스 검색 결과입니다. 사이트에 모이지 않은 매체의 기사도 있습니다. 같은 제목은 한 번만 적었습니다. 이 PC에만 둡니다.')}\n${body}`, `회사 이름으로 찾은 기사: ${found.reduce((n, [, l]) => n + l.length, 0)}건`);
+}
 
 // 보안 브리핑: 긴급·주의 이슈 날짜별
 const secBody = sec.map((b) => {
