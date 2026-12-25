@@ -128,6 +128,39 @@ const t = ai.length ? trends(ai) : { rows: [], dates: [] };
 const aiBody = `## 최근 7일 많이 나온 회사·주제\n\n| 이름 | 건수 | 대표 소식 |\n|---|---|---|\n${t.rows.slice(0, 25).map((r) => `| ${md(r.name)} | ${r.total} | ${r.top.map(({ i }) => md(i.title)).join(' / ')} |`).join('\n')}\n\n${ai.map((d) => `## ${d.date}\n\n${headlines(d.issues).map((i) => `- [${md(i.title)}](${i.articles[0].link}) · ${md(i.category)} · ${md(sources(i))}`).join('\n')}`).join('\n\n')}`;
 write('08-AI 흐름.md', `${head('AI 흐름', 'AI 브리핑의 회사·주제별 흐름과 날짜별 주요 소식입니다.')}\n${aiBody}`, `AI 흐름: ${ai.length}일치`);
 
+// 주제별 흐름: 주마다 몇 건이 나왔는지와 많이 보도된 소식. 세 브리핑의 기사 제목 전체로 센다.
+const TOPICS = [
+  ['신용평가·신용정보', /신용(?:평가|정보|점수|등급)|개인신용|대안신용|\bCB\b|KCB|코리아크레딧뷰로/],
+  ['마이데이터', /마이데이터/],
+  ['본인확인·인증', /본인(?:확인|인증)|간편인증|인증서|명의도용|패스키|passkey/i],
+  ['결제·PG·VAN', /(?<!선)결제|\bPG\b|\bVAN\b|간편결제|카드사|페이먼츠/],
+  ['스테이블코인·디지털자산', /스테이블코인|원화코인|가상자산|디지털자산|토큰증권|\bSTO\b|stablecoin/i],
+  ['망분리·클라우드', /망분리|클라우드|SaaS/i],
+  ['금융 AI', /(?=.*(?:금융|은행|보험|카드|증권|신용))(?=.*(?:(?<![A-Za-z])AI(?![A-Za-z])|인공지능|생성형))/],
+  ['개인정보 유출', /(?:개인|고객|회원)?정보 ?유출|개인정보.*(?:유출|침해|과징금)/],
+  ['보이스피싱·금융사기', /보이스피싱|스미싱|피싱|금융사기|대포통장/],
+  ['랜섬웨어', /랜섬웨어|ransomware/i],
+  ['금융 규제·감독', /금융위|금감원|금융감독|금융당국|전자금융거래법|신용정보법|과징금/],
+  ['가계부채·연체', /가계부채|연체|DSR|채무조정|대부업/],
+];
+{
+  const week = (d) => { const t = Date.parse(`${d}T00:00:00Z`), w = new Date(t - ((new Date(t).getUTCDay() + 6) % 7) * 86400e3); return w.toISOString().slice(0, 10); };
+  const pool = [
+    ...sec.flatMap((b) => b.issues.map((i) => ({ i, date: b.date }))),
+    ...ai.flatMap((d) => d.issues.map((i) => ({ i, date: d.date }))),
+    ...fin.flatMap((d) => d.issues.map((i) => ({ i, date: d.date }))),
+  ];
+  const weeks = [...new Set(pool.map((x) => week(x.date)))].sort().reverse();
+  const text = (i) => [i.title, ...i.articles.map((a) => a.title)].join(' ');
+  const body = TOPICS.map(([name, re]) => {
+    const hit = pool.filter((x) => re.test(text(x.i)));
+    if (!hit.length) return `## ${name}\n\n- 아직 없음`;
+    const top = [...hit].sort((a, b) => b.i.articles.length - a.i.articles.length || b.date.localeCompare(a.date)).slice(0, 8);
+    return `## ${name} (${hit.length}건)\n\n| 주 시작 | 건수 |\n|---|---|\n${weeks.map((w) => `| ${w} | ${hit.filter((x) => week(x.date) === w).length} |`).join('\n')}\n\n많이 보도된 소식:\n${top.map(line).join('\n')}`;
+  }).join('\n\n');
+  write('11-주제별 흐름.md', `${head('주제별 흐름', '금융·신용 업계와 닿는 주제가 주마다 몇 번 나왔는지 세고, 기사가 많이 붙은 소식을 골랐습니다. 세 브리핑의 기사 제목으로 셉니다.')}\n${body}`, `주제별 흐름: ${TOPICS.length}개 주제`);
+}
+
 // 엑셀에서 열 수 있는 전체 목록
 const csv = (v) => `"${String(v ?? '').replace(/"/g, '""').replace(/\s+/g, ' ')}"`;
 const rows = [
