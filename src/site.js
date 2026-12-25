@@ -10,7 +10,7 @@ import { gist } from './gist.js';
 import { clip, count, esc } from './render.js';
 import { schedule, toIcs } from './reference.js';
 import { aiFiles, prepare } from './ai-pages.js';
-import { finPage } from './fin-page.js';
+import { finFeed, finPage } from './fin-page.js';
 import { productFiles } from './products.js';
 import { caseFile, caseFiles, timeline } from './case-pages.js';
 import { cases } from './report.js';
@@ -72,7 +72,9 @@ export async function buildSite(from, to, ref = {}, ai = []) {
   out.set('calendar.ics', toIcs(events, days[0].generatedAt));
   out.set('respond.html', respondPage());
   for (const [name, body] of aiFiles(ai, rss)) out.set(name, body);
-  out.set('fin.html', finPage(days, prepare(ai)));
+  const aiDays = prepare(ai);
+  out.set('fin.html', finPage(days, aiDays));
+  out.set('fin-feed.xml', rss('금융·신용 업계 소식', 'fin-feed.xml', finFeed(days, aiDays), '보안·AI 브리핑 가운데 신용정보·결제·금융 소식'));
   out.set('kev.json', JSON.stringify(ref.kev ?? []));
   out.set('eol.json', JSON.stringify(ref.eol ?? []));
   // 없는 주소는 경로 깊이를 알 수 없어 기준 주소를 박아 둔다.

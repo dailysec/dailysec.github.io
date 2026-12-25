@@ -1,6 +1,7 @@
 // AI 브리핑 화면: 오늘의 소식, 흐름, 지난 소식, 안내.
 import { CATEGORY_ORDER, NAMES, REST, analyze, createMatcher, headlines } from './ai-news.js';
 import { excerpt } from './facts.js';
+import { finGroup } from './fin-groups.js';
 import { DAY, URL_BASE, dayTime, ext, page, shortDate } from './pages.js';
 import { clip, esc, kst } from './render.js';
 
@@ -36,7 +37,7 @@ function card(i, { big = false } = {}) {
   return `<article class="issue${big ? ' big' : ''}" id="n-${i.id}" data-text="${esc(find)}" data-kr="${i.articles.some((a) => a.region === '국내') ? 1 : 0}">
 <h3${lang(i.title)}>${ext(i.articles[0].link, esc(i.title))}</h3>
 ${text ? `<p class="sum"${lang(text)}>${esc(text)}</p>` : ''}
-<p class="meta">${[big && esc(i.category), outlets(i) > 1 && `<b>${outlets(i)}곳 보도</b>`, links, translate(i, text), before && `앞선 소식 ${before}`].filter(Boolean).map((x) => `<span>${x}</span>`).join('')}</p>
+<p class="meta">${[big && esc(i.category), outlets(i) > 1 && `<b>${outlets(i)}곳 보도</b>`, links, translate(i, text), before && `앞선 소식 ${before}`, finGroup(i) && `<a href="fin.html">금융·신용: ${finGroup(i)}</a>`].filter(Boolean).map((x) => `<span>${x}</span>`).join('')}</p>
 ${i.articles.length > 1 ? `<details class="src"><summary>묶은 기사 ${i.articles.length}건</summary><ul>${i.articles.map((a) => `<li${lang(a.title)}>${ext(a.link, esc(a.title))} <small>${esc(a.source)} · ${kst(a.time, { month: 'numeric', day: 'numeric' })}</small></li>`).join('')}</ul></details>` : ''}</article>`;
 }
 
