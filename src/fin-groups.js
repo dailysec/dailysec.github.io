@@ -4,7 +4,7 @@ const FINANCE = /금융|은행|카드|결제|증권|보험|신용|핀테크|(?<!
 // [묶음 이름, 제목에서 찾는 말, 금융 표시가 함께 있어야 하는지(true: 보안·AI 브리핑의 소식일 때만, 'always': 금융 매체 기사도)]. 위에서부터 먼저 맞는 묶음에 넣는다.
 export const FIN_GROUPS = [
   ['나이스 그룹', /나이스(?:홀딩스|평가정보|신용평가|정보통신|페이먼츠|디앤비|씨엠에스|피앤아이|abc|신용정보|그룹|인프라|디앤알)|NICE ?(?:홀딩스|평가정보|신용평가|정보통신|페이|그룹|Holdings|Information|D&B|P&I)|한국전자금융/i],
-  ['동종 업계', /코리아크레딧뷰로|\bKCB\b|한국신용데이터|한국기업평가|한국신용평가|KG ?이니시스|NHN ?KCP|토스페이먼츠|한국정보통신|\bKICC\b|KIS정보통신|스마트로|다날|헥토파이낸셜|이크레더블|서울신용평가|한국기업데이터|금융결제원|코스콤|Experian|Equifax|TransUnion|Moody|Fitch|피치|무디스|\bS&P\b/i],
+  ['동종 업계', /코리아크레딧뷰로|\bKCB\b|한국신용데이터|한국기업평가|한국신용평가|KG ?이니시스|NHN ?KCP|토스페이먼츠|한국정보통신|\bKICC\b|KIS정보통신|케이에스넷|KSNET|KOCES|코엠페이먼츠|웰컴페이먼츠|SCI평가정보|한국평가(?:데이터|정보)|KoDATA|스마트로|다날|헥토파이낸셜|이크레더블|서울신용평가|한국기업데이터|금융결제원|코스콤|Experian|Equifax|TransUnion|Moody|Fitch|피치|무디스|\bS&P\b/i],
   ['신용평가·신용정보', /신용(?:평가|정보|점수|등급|조회|사업|회복|사면)|개인신용|\bCB\b|대안신용|채권추심|추심|연체|채무조정|대부업|대출|가계부채|DSR|credit (?:bureau|score|rating)/i],
   ['정보보호·유출 사고', /해킹|유출|침해|랜섬웨어|피싱|스미싱|보이스피싱|명의도용|부정 ?(?:결제|사용)|무단 ?접근|사이버 ?(?:공격|보험)|hack|breach|leak/i, 'always'],
   ['결제·전자금융', /(?<!선)결제|\bPG\b|\bVAN\b|전자금융|카드(?:사|업계|론|수수료|정보|번호)|페이(?:먼츠|코|플)?(?=[,·\s']|$)|토스|송금|스테이블코인|가상자산|토큰증권|\bSTO\b|payment|fintech|핀테크/i],
@@ -13,6 +13,9 @@ export const FIN_GROUPS = [
   ['금융권 동향', /은행|증권|보험|저축은행|금융(?:사|회사|기관|지주|권)|\bbanks?\b|financial|insurer/i],
 ];
 
+// 유출 사고 기사에는 신용·대출 같은 말이 함께 나오므로 사고인지를 먼저 본다. 화면 순서는 FIN_GROUPS 그대로다.
+const LOOKUP = [FIN_GROUPS[0], FIN_GROUPS[1], FIN_GROUPS[3], ...FIN_GROUPS.filter((g, n) => n === 2 || n > 3)];
+
 // 금융·신용 수집에서 뺄 글: 증시 시황, 인사, 행사, 연예.
 const NOISE = /^\[(?:인사|부고|포토|게시판|표|특징주|마감시황|머니플로우|카드뉴스)|코스피|코스닥|뉴욕증시|환율 ?(?:마감|출발)|목표주가|상한가|하한가|ETF|공모주|청약 경쟁률|사회공헌|봉사|후원금 전달|기부|성금|콘서트|나눔|캠페인|유기동물|김장|연탄|장학금|홈경기|팬들?과|아이유|♥/;
 // 금융 낱말 없이 해킹·유출만 다룬 기사는 보안 브리핑이 다루므로 뺀다. 이미 모아 둔 날짜에도 사이트를 만들 때 적용한다.
@@ -20,5 +23,5 @@ export const finRelevant = (i) => !NOISE.test(i.title) && !(FIN_GROUPS[3][1].tes
 // 금융 매체에서 모은 기사는 이미 금융 기사이므로 금융 표시를 따로 보지 않는다.
 export const finGroup = (i, collected = false) => {
   const t = [i.title, ...i.articles.map((a) => a.title)].join(' \n ');
-  return FIN_GROUPS.find(([, re, needs]) => re.test(t) && (!needs || (collected && needs !== 'always') || FINANCE.test(t)))?.[0];
+  return LOOKUP.find(([, re, needs]) => re.test(t) && (!needs || (collected && needs !== 'always') || FINANCE.test(t)))?.[0];
 };

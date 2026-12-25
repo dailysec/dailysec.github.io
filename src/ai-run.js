@@ -43,6 +43,21 @@ if (first) for (let n = SEED_DAYS; n >= 1; n--) {
   console.log(`지난 날짜 ${date}: 기사 ${list.length}건`);
 }
 
+// 새로 넣은 출처는 피드에 남은 지난 며칠 기사를 제 날짜 파일에 보탠다. 처음 한 번만 한다.
+const known = new Set();
+for (const f of (await readdir(at(K.dir))).filter((f) => /^\d{4}-\d\d-\d\d\.json$/.test(f)).sort().slice(-7)) for (const s of (await json(`${K.dir}/${f}`, {})).sources ?? []) known.add(s.name);
+const added = known.size ? results.filter((r) => !known.has(r.source.name)).flatMap((r) => r.items).filter((i) => i.time && K.keep(i)) : [];
+for (let n = SEED_DAYS; n >= 1 && added.length; n--) {
+  const date = day(now - n * DAY), old = await json(`${K.dir}/${date}.json`, null);
+  if (!old) continue;
+  const have = new Set(old.articles.map((i) => i.link));
+  const more = selectNew(added.filter((i) => day(i.time) === date && !have.has(i.link)), { since: 0, now, seen: state.seen, today: date });
+  if (!more.length) continue;
+  for (const i of more) state.seen[i.link] = date;
+  await save(date, { ...old, articles: [...old.articles, ...more.map(slim)] });
+  console.log(`새 출처의 지난 기사 ${date}: ${more.length}건`);
+}
+
 // 기본은 최근 24시간. 며칠 쉬었다면 마지막 실행 이후부터(최대 7일) 모은다. 같은 날 다시 실행하면 앞서 실은 기사를 이어서 싣는다.
 const previous = Object.entries(state.runs).filter(([d]) => d < today).map(([, t]) => t);
 const since = Math.max(now - 7 * DAY, Math.min(now - DAY, previous.length ? Math.max(...previous) : now - DAY, before?.since ?? Infinity));

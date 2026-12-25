@@ -1,5 +1,7 @@
 // AI 브리핑: AI 기사를 같은 소식끼리 묶고 주제와 중요도를 정한다. 모두 규칙이며 유료 AI를 쓰지 않는다.
 import { createHash } from 'node:crypto';
+import { sameName, victims } from './analyze.js';
+import { sameNumbers } from './numbers.js';
 
 export const REST = '그 밖의 소식';
 // 자주 나오는 회사·제품·주제. [화면 이름, 정규식, 종류]. 한국어와 영어 기사를 잇는 데도 쓴다.
@@ -63,7 +65,7 @@ const BIGLAB = new Set(['오픈AI', '앤트로픽', '구글', '메타', '마이�
 
 const STOP = new Set(`ai 인공지능 공개 출시 발표 기술 서비스 모델 시대 기업 정부 국내 글로벌 세계 미국 중국 한국 올해 내년 이번 위해 통해 대한 관련 기반 활용 개발 지원 확대 강화 추진 본격화 시장 경쟁 최대 최초 첫 새로운 가능 분야 사업 산업 이용자 사용자 고객 에이전트 에이전틱 데이터 시스템 플랫폼 the a an of to in on for and with by from new how why what is are its it this that your you can will has have at as be more than not but or into about model models says say could using use tool tools 있는 없는 하는 위한 따른 넘어 이어 달러 생성형 챗gpt 2026 2027 2026년 2027년`.split(/\s+/));
 const PARTICLE = /(?:에서|으로|에게|까지|부터|이라|라는|은|는|이|가|을|를|의|에|와|과|로|도)$/u;
-const words = (s) => (s.normalize('NFKC').toLowerCase().match(/[a-z][a-z0-9.+-]*[a-z0-9]|\d[\d,.]*(?:조|억|만|%)?(?:달러|원|명|배)?|[가-힣]{2,}/g) ?? [])
+const words = (s) => (sameNumbers(s.normalize('NFKC')).toLowerCase().match(/[a-z][a-z0-9.+-]*[a-z0-9]|\d[\d,.]*(?:조|억|만|%)?(?:달러|원|명|배)?|[가-힣]{2,}/g) ?? [])
   .map((w) => (/^[가-힣]{3,}$/.test(w) ? w.replace(PARTICLE, (m, at) => (at >= 2 ? '' : m)) : w)).filter((w) => !STOP.has(w) && !/^\d$/.test(w));
 export const namesIn = (s) => NAMES.filter(([, re]) => re.test(s)).map(([n]) => n);
 
@@ -77,7 +79,7 @@ export function createMatcher(corpus) {
       const alias = ALIAS.filter(([, re]) => re.test(i.title)).map(([n]) => `#${n}`);
       const both = BOTH.filter(([, re]) => re.test(i.title)).map(([n]) => `=${n}`);
       const latin = (i.title.match(/[A-Z][A-Za-z0-9.]{2,}/g) ?? []).map((w) => w.toLowerCase()).filter((w) => !STOP.has(w));
-      cache.set(i, f = { co, alias, cross: new Set([...alias, ...both, ...co, ...latin]), title: new Set([...words(i.title), ...alias, ...co]), all: new Set([...words(`${i.title} ${(i.summary ?? '').slice(0, 260)}`), ...alias, ...co, ...both, ...latin]), ko: /[가-힣]/.test(i.title) });
+      cache.set(i, f = { co, alias, hit: victims(i.title), cross: new Set([...alias, ...both, ...co, ...latin]), title: new Set([...words(i.title), ...alias, ...co]), all: new Set([...words(`${i.title} ${(i.summary ?? '').slice(0, 260)}`), ...alias, ...co, ...both, ...latin]), ko: /[가-힣]/.test(i.title) });
     }
     return f;
   };
@@ -90,6 +92,7 @@ export function createMatcher(corpus) {
   return (a, b) => {
     if (Math.abs(a.time - b.time) > 2.5 * 86400e3) return false;
     const [x, y] = [feat(a), feat(b)];
+    if ([...x.hit].some((v) => [...y.hit].some((w) => sameName(v, w)))) return true;
     if (x.co.length && y.co.length && !x.co.some((c) => y.co.includes(c))) return false;
     if (x.alias.some((n) => y.alias.includes(n)) && (x.ko !== y.ko || cos(x.all, y.all) >= 0.1)) return true;
     if (x.ko !== y.ko) {

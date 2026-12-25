@@ -9,10 +9,19 @@
   {"name":"연합뉴스","type":"rss","region":"국내","kind":"언론","only":"fin","skip":"^\\[(?:인사|부고|표|게시판|포토|그래픽|외환|특징주)","url":"https://www.yna.co.kr/rss/economy.xml","also":["https://www.yna.co.kr/rss/industry.xml"]},
   {"name":"파이낸셜뉴스","type":"rss","region":"국내","kind":"언론","only":"fin","url":"https://www.fnnews.com/rss/r20/fn_realnews_all.xml"},
   {"name":"머니투데이","type":"rss","region":"국내","kind":"언론","only":"fin","url":"https://rss.mt.co.kr/mt_news.xml"},
-  {"name":"전자신문","type":"rss","region":"국내","kind":"언론","only":"fin","url":"https://rss.etnews.com/03.xml","also":["https://rss.etnews.com/04046.xml"]},
+  {"name":"전자신문","type":"rss","region":"국내","kind":"언론","only":"fin","url":"https://rss.etnews.com/03.xml","also":["https://rss.etnews.com/04046.xml","https://rss.etnews.com/02.xml"]},
   {"name":"지디넷코리아","type":"rss","region":"국내","kind":"언론","only":"fin","url":"https://feeds.feedburner.com/zdkorea"},
   {"name":"블로터","type":"rss","region":"국내","kind":"언론","only":"fin","url":"https://www.bloter.net/rss/allArticle.xml"},
   {"name":"바이라인네트워크","type":"rss","region":"국내","kind":"언론","only":"fin","url":"https://byline.network/feed/"},
   {"name":"디지털투데이","type":"rss","region":"국내","kind":"언론","only":"fin","url":"https://www.digitaltoday.co.kr/rss/allArticle.xml"},
-  {"name":"보안뉴스","type":"rss","region":"국내","kind":"언론","only":"fin","url":"https://www.boannews.com/rss/allArticle.xml"}
+  {"name":"보안뉴스","type":"rss","region":"국내","kind":"언론","only":"fin","url":"https://www.boannews.com/rss/allArticle.xml"},
+  {"name":"아시아경제","type":"rss","region":"국내","kind":"언론","only":"fin","url":"https://www.asiae.co.kr/rss/economy.htm"},
+  {"name":"이데일리","type":"rss","region":"국내","kind":"언론","only":"fin","url":"http://rss.edaily.co.kr/finance_news.xml"},
+  {"name":"헤럴드경제","type":"rss","region":"국내","kind":"언론","only":"fin","url":"https://biz.heraldcorp.com/rss/google/finance"},
+  {"name":"뉴시스","type":"rss","region":"국내","kind":"언론","only":"fin","url":"https://www.newsis.com/RSS/bank.xml"},
+  {"name":"비즈워치","type":"rss","region":"국내","kind":"언론","only":"fin","url":"https://news.bizwatch.co.kr/rss"},
+  {"name":"녹색경제신문","type":"rss","region":"국내","kind":"언론","only":"fin","url":"https://www.greened.kr/rss/allArticle.xml"},
+  {"name":"경향신문","type":"rss","region":"국내","kind":"언론","only":"fin","url":"https://www.khan.co.kr/rss/rssdata/economy_news.xml"},
+  {"name":"데이터넷","type":"rss","region":"국내","kind":"언론","only":"fin","url":"https://www.datanet.co.kr/rss/allArticle.xml"},
+  {"name":"내외경제TV","type":"rss","region":"국내","kind":"언론","only":"fin","skip":"^\\[(?:인사|부고|포토)","url":"https://www.nbntv.co.kr/rss/allArticle.xml"}
 ]

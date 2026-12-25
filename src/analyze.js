@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { sameNumbers } from './numbers.js';
 import { DENY, NOT_CASE, facts, sentences } from './facts.js';
 import { VENDORS, vendorRe } from './vendors.js';
 
@@ -49,7 +50,7 @@ const COMMON = new Set(`제품 보안 업데이트 권고 취약점 주의 관�
  active actively under against using used two three first second third million us u.s post appeared allows allow could lets let server servers software company week month year 2025 2026`.split(/\s+/));
 
 const PARTICLE = /(?:에서|으로|에게|까지|부터|이라|은|는|이|가|을|를|의|에|와|과|로|도)$/u;
-export const tokens = (s) => new Set((s.normalize('NFKC').toLowerCase()
+export const tokens = (s) => new Set((`${s} ${sameNumbers(s)}`.normalize('NFKC').toLowerCase()
   .match(/[a-z][a-z0-9.+\-]*[a-z0-9]|\d[\d,.]*\d|[가-힣]{2,}/g) ?? [])
   .map((w) => (/^[가-힣]{3,}$/.test(w) ? w.replace(PARTICLE, (m, at) => (at >= 2 ? '' : m)) : w))
   .filter((w) => !COMMON.has(w)));
@@ -57,7 +58,7 @@ export const tokens = (s) => new Set((s.normalize('NFKC').toLowerCase()
 // 제목에서 사고를 당한 쪽의 이름. 첫 낱말, 쉼표·'해킹'·'개인정보' 바로 앞 낱말, 따옴표로 묶은 이름만 본다. 매체마다 다르게 쓴 같은 회사의 사고를 묶는 데 쓴다.
 // 다른 회사의 사고로 피해를 본 경우('A 해킹 여파로 B…')나 여러 회사를 다룬 제목은 낱말만으로 가리기 어려워 비워 둔다.
 const HIT = /해킹|유출|침해|랜섬웨어|사이버 ?공격|무단 ?접근|비인가/;
-const NOT_NAME = /^(?:\d.*|[a-z]{1,2}|.{0,2}|.*(?:업체|기업|업계|플랫폼|기관|정보|번호|시스템|서버|그룹사|계열사|임직원|서비스|솔루션|사이트|페이지|이용자|회원|고객|해커|조직|은행권|금융권|정부|당국)|병원|대학|대학교|학교|호텔|잇단|잇따라|알뜰폰|코리아|온라인|콘텐츠|글로벌|미국|일본|중국|영국|호주|국내|해외|전세계|보안|피해|추가|의심|정황|내부|외부|비대면|모바일|개인정보.*|테이블오더)$/;
+const NOT_NAME = /^(?:\d.*|[a-z]{1,2}|.{0,2}|.*(?:업체|기업|업계|플랫폼|기관|정보|번호|시스템|서버|그룹사|계열사|임직원|서비스|솔루션|사이트|페이지|이용자|회원|고객|해커|조직|은행권|금융권|정부|당국)|병원|은행|저축은행|시중은행|지방은행|카드사|보험사|증권사|금융사|금융회사|대학|대학교|학교|호텔|잇단|잇따라|알뜰폰|코리아|온라인|콘텐츠|글로벌|미국|일본|중국|영국|호주|국내|해외|전세계|보안|피해|추가|의심|정황|내부|외부|비대면|모바일|개인정보.*|테이블오더)$/;
 export function victims(title) {
   const t = title.normalize('NFKC').replace(/^\s*(?:\[[^\]]*\]\s*)+/, ''), m = t.match(HIT);
   if (!m || /여파|사태|위탁|모의 ?해킹|소송|손해배상|과징금|제재$|주장|(?:해킹|유출)(?:에)? 이어/.test(title)) return new Set();
@@ -67,7 +68,7 @@ export function victims(title) {
   const near = words.filter((w, n) => n === 0 || /[,…]$/.test(w) || n === words.length - 1 || /^개인정보/.test(words[n + 1] ?? ''));
   return new Set([...near, ...quoted].map(bare).filter((w) => /^[가-힣a-z0-9]+$/.test(w) && !NOT_NAME.test(w)));
 }
-const sameName = (x, y) => x === y || (Math.min(x.length, y.length) >= 4 && /^[가-힣]/.test(x) && (x.startsWith(y) || y.startsWith(x)));
+export const sameName = (x, y) => x === y || (Math.min(x.length, y.length) >= 4 && /^[가-힣]/.test(x) && (x.startsWith(y) || y.startsWith(x)));
 
 const VENDOR_RES = VENDORS.map(vendorRe);
 const vendorsIn = (title) => VENDOR_RES.filter((re) => re.test(title));

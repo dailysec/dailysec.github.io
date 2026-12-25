@@ -62,11 +62,24 @@ test('금융·신용 묶음: 계열사, 사고, 연예 기사 구분', async () 
   assert.equal(g('KG이니시스 거래액 늘어'), '동종 업계');
   assert.equal(g('개인사업자 대출 연체율 첫 1% 돌파'), '신용평가·신용정보');
   assert.equal(g('은행연합회 해킹사고…정보 유출'), '정보보호·유출 사고');
+  assert.equal(g('은행연합회, 대출모집인 조회 시스템 침해…5만9000여명 유출', true), '정보보호·유출 사고');
+  assert.equal(g('케이에스넷, 카드번호 3,066건 유출'), '동종 업계');
   assert.equal(g('대학 홈페이지 해킹'), undefined);
   assert.equal(g('대학 홈페이지 해킹', true), undefined);
   assert.equal(g('저축은행 고객정보 유출', true), '정보보호·유출 사고');
   assert.equal(g('"선결제 왜 안 해?" 가수 SNS 도배'), undefined);
   assert.ok(!finRelevant({ title: '[인사] 어느 은행' }) && finRelevant({ title: '카드사 수수료 개편' }));
+});
+
+test('다르게 쓴 수와 같은 피해 회사로 기사 묶기', async () => {
+  const { sameNumbers } = await import('../src/numbers.js');
+  for (const s of ['5만9천여명', '5만 9000명', '5.9만명', '5만9,243명', '59,243명']) assert.equal(sameNumbers(s), '59000명', s);
+  for (const s of ['3명', '2026년 5명', '10대 3명', '500명']) assert.equal(sameNumbers(s), s);
+  assert.equal(sameNumbers('1조 2천억원'), '1200000000000원');
+  const { cluster } = await import('../src/ai-news.js');
+  const now = Date.now(), a = (title, n) => ({ title, link: `https://x/${n}`, source: `s${n}`, time: now - n * 60e3, summary: '' });
+  const g = cluster([a('은행연합회 해킹사고…대출모집인 5만9천명 정보 유출', 1), a('은행연합회도 해킹에 뚫려…주민번호 등 유출', 2), a('은행연합회서 대출모집인 5만9000명 정보 유출…"깊이 사과"', 3), a('우리은행 고객 1만4000건 정보 유출', 4)]);
+  assert.deepEqual(g.map((x) => x.length).sort(), [1, 3]);
 });
 
 test('기관 보도자료 게시판 읽기', async () => {
