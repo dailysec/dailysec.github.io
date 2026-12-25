@@ -102,11 +102,27 @@ async function fetchText(url) {
   throw last;
 }
 
+// 피드가 없는 기관의 보도자료 게시판. 날짜만 있으므로 그날 23:59에 올린 것으로 본다(저장할 때 지금 시각을 넘지 않게 줄인다).
+const BOARDS = {
+  fsc: { split: '<div class="subject">', link: /href="(\/no010101\/\d+)[^"]*" title="([^"]*)"/, day: /<div class="day">\s*(\d{4}-\d\d-\d\d)/, dept: /담당부서 : ([^<]+)/, base: 'https://www.fsc.go.kr' },
+  fss: { split: '<td class="title">', link: /href="(\/fss\/bbs\/B0000188\/view\.do\?nttId=\d+&menuNo=\d+)[^"]*">([^<]*)</, day: /(\d{4}-\d\d-\d\d)/, dept: /<\/td>\s*<td>([^<\d][^<]*)<\/td>/, base: 'https://www.fss.or.kr' },
+};
+export function parseBoard(html, source) {
+  const b = BOARDS[source.board];
+  if (!b) throw new Error(`모르는 게시판: ${source.board}`);
+  return html.split(b.split).slice(1).flatMap((part) => {
+    const a = part.match(b.link), day = part.match(b.day)?.[1];
+    if (!a || !day) return [];
+    const link = `${b.base}${a[1].replace(/&amp;/g, '&')}`, dept = part.match(b.dept)?.[1]?.trim();
+    return [{ source: source.name, region: source.region, kind: source.kind, weight: source.weight ?? 0, title: decode(a[2]).trim(), link, time: Date.parse(`${day}T23:59:00+09:00`), summary: dept ? `${source.name} ${dept} 보도자료` : '', cves: [] }];
+  });
+}
+
 // 한 사이트가 실패해도 나머지로 브리핑을 만들고, 실패는 결과에 남긴다.
 export async function collect(sources) {
   return Promise.all(sources.map(async (source) => {
     try {
-      const read = async (url) => { const text = await download(url); return source.type === 'kev' ? parseKev(text, source) : parseRss(text, source); };
+      const read = async (url) => { const text = await download(url); return source.type === 'kev' ? parseKev(text, source) : source.type === 'board' ? parseBoard(text, source) : parseRss(text, source); };
       // 면별 피드가 여러 개인 매체는 일부만 열려도 받은 것으로 쓴다. 같은 기사가 여러 면에 실리기도 한다.
       const got = await Promise.allSettled([source.url, ...(source.also ?? [])].map(read));
       if (got.every((r) => r.status === 'rejected')) throw got[0].reason;

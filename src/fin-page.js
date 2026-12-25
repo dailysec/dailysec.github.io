@@ -8,6 +8,8 @@ import { clip, esc, kst } from './render.js';
 export { FIN_GROUPS };
 const KEEP_DAYS = 30;
 export const FIN_REST = '그 밖의 금융 소식';
+// 기관 보도자료는 맞는 묶음이 없으면 금융 규제 묶음에 넣는다.
+const REGULATION = FIN_GROUPS.find(([g]) => g.includes('규제'))[0];
 const ORDER = [...FIN_GROUPS.map(([g]) => g), FIN_REST];
 const lang = (s) => (/[가-힣]/.test(s) ? '' : ' lang="en"');
 const weekday = (d) => new Date(dayTime(d)).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric', weekday: 'long' });
@@ -17,7 +19,7 @@ const outlets = (i) => new Set(i.articles.map((a) => a.source)).size;
 export function prepareFin(raw) {
   const days = [...raw].sort((a, b) => b.date.localeCompare(a.date)).map((d) => ({ ...d, articles: d.articles.filter(finRelevant) }));
   const same = createMatcher(days.flatMap((d) => d.articles));
-  return days.map((d) => ({ ...d, issues: cluster(d.articles, same).map(assess).map((i) => ({ ...i, group: finGroup(i, true) ?? FIN_REST }))
+  return days.map((d) => ({ ...d, issues: cluster(d.articles, same).map(assess).map((i) => ({ ...i, group: finGroup(i, true) ?? (i.articles.some((a) => a.kind === '공식') ? REGULATION : FIN_REST) }))
     .sort((a, b) => outlets(b) - outlets(a) || ORDER.indexOf(a.group) - ORDER.indexOf(b.group) || b.articles[0].time - a.articles[0].time) }));
 }
 

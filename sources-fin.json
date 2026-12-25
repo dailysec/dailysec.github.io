@@ -1,4 +1,6 @@
 [
+  {"name":"금융위원회","type":"board","board":"fsc","region":"국내","kind":"공식","skip":"인사보도|^\\[?인사","url":"https://www.fsc.go.kr/no010101"},
+  {"name":"금융감독원","type":"board","board":"fss","region":"국내","kind":"공식","skip":"인사|채용","url":"https://www.fss.or.kr/fss/bbs/B0000188/list.do?menuNo=200218"},
   {"name":"대한금융신문","type":"rss","region":"국내","kind":"언론","skip":"^\\[(?:인사|부고|포토)|ETF|증시","url":"https://www.kbanker.co.kr/rss/allArticle.xml"},
   {"name":"한국경제 금융","type":"rss","region":"국내","kind":"언론","only":"fin","url":"https://www.hankyung.com/feed/finance"},
   {"name":"서울경제 금융","type":"rss","region":"국내","kind":"언론","only":"fin","url":"https://www.sedaily.com/RSS/Finance"},

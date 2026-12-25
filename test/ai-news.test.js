@@ -68,3 +68,19 @@ test('금융·신용 묶음: 계열사, 사고, 연예 기사 구분', async () 
   assert.equal(g('"선결제 왜 안 해?" 가수 SNS 도배'), undefined);
   assert.ok(!finRelevant({ title: '[인사] 어느 은행' }) && finRelevant({ title: '카드사 수수료 개편' }));
 });
+
+test('기관 보도자료 게시판 읽기', async () => {
+  const { parseBoard } = await import('../src/collect.js');
+  const fsc = '<div class="subject"><a href="/no010101/88463?srchCtgry=&curPage=" title="새도약기금 &amp; 대부업">x</a></div><div class="info"><span>담당부서 : 서민금융과</span></div><div class="day">2026-12-24</div>';
+  const [a] = parseBoard(fsc, { name: '금융위원회', board: 'fsc', region: '국내', kind: '공식' });
+  assert.equal(a.title, '새도약기금 & 대부업');
+  assert.equal(a.link, 'https://www.fsc.go.kr/no010101/88463');
+  assert.equal(a.time, Date.parse('2026-12-24T23:59:00+09:00'));
+  assert.match(a.summary, /서민금융과/);
+  const fss = '<td class="title"><a href="/fss/bbs/B0000188/view.do?nttId=250642&menuNo=200218&pageIndex=1">워크아웃 제도</a></td>\n<td>서민금융보호국</td>\n<td>\n2026-12-23\n</td>';
+  const [b] = parseBoard(fss, { name: '금융감독원', board: 'fss', region: '국내', kind: '공식' });
+  assert.equal(b.link, 'https://www.fss.or.kr/fss/bbs/B0000188/view.do?nttId=250642&menuNo=200218');
+  assert.equal(b.time, Date.parse('2026-12-23T23:59:00+09:00'));
+  assert.match(b.summary, /서민금융보호국/);
+  assert.throws(() => parseBoard('', { board: 'nope' }));
+});
