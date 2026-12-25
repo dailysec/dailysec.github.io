@@ -63,7 +63,8 @@ test('금융·신용 묶음: 계열사, 사고, 연예 기사 구분', async () 
   assert.equal(g('개인사업자 대출 연체율 첫 1% 돌파'), '신용평가·신용정보');
   assert.equal(g('은행연합회 해킹사고…정보 유출'), '정보보호·유출 사고');
   assert.equal(g('대학 홈페이지 해킹'), undefined);
-  assert.equal(g('대학 홈페이지 해킹', true), '정보보호·유출 사고');
+  assert.equal(g('대학 홈페이지 해킹', true), undefined);
+  assert.equal(g('저축은행 고객정보 유출', true), '정보보호·유출 사고');
   assert.equal(g('"선결제 왜 안 해?" 가수 SNS 도배'), undefined);
   assert.ok(!finRelevant({ title: '[인사] 어느 은행' }) && finRelevant({ title: '카드사 수수료 개편' }));
 });

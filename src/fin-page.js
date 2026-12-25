@@ -1,7 +1,7 @@
 // 금융·신용 화면. 금융·경제 매체에서 직접 모은 기사(fin-briefings)와, 보안·AI 브리핑에 실린 관련 소식을 함께 보여 준다.
 import { assess, cluster, createMatcher } from './ai-news.js';
 import { excerpt } from './facts.js';
-import { FIN_GROUPS, finGroup } from './fin-groups.js';
+import { FIN_GROUPS, finGroup, finRelevant } from './fin-groups.js';
 import { DAY, URL_BASE, dayTime, ext, page, shortDate } from './pages.js';
 import { clip, esc, kst } from './render.js';
 
@@ -15,7 +15,7 @@ const outlets = (i) => new Set(i.articles.map((a) => a.source)).size;
 
 // 날마다 같은 소식을 묶고 묶음을 정한다. 여러 매체가 다룬 소식이 앞에 온다.
 export function prepareFin(raw) {
-  const days = [...raw].sort((a, b) => b.date.localeCompare(a.date));
+  const days = [...raw].sort((a, b) => b.date.localeCompare(a.date)).map((d) => ({ ...d, articles: d.articles.filter(finRelevant) }));
   const same = createMatcher(days.flatMap((d) => d.articles));
   return days.map((d) => ({ ...d, issues: cluster(d.articles, same).map(assess).map((i) => ({ ...i, group: finGroup(i, true) ?? FIN_REST }))
     .sort((a, b) => outlets(b) - outlets(a) || ORDER.indexOf(a.group) - ORDER.indexOf(b.group) || b.articles[0].time - a.articles[0].time) }));
