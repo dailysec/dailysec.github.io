@@ -12,6 +12,8 @@ a{color:var(--link);text-underline-offset:3px}
 
 .bar{background:var(--bar)}
 .ai{--bar:#1d4a35;--strip:#0f2b1f}
+.fin{--bar:#3b2f5c;--strip:#221a38}
+.toc{display:flex;flex-wrap:wrap;gap:4px 20px;padding:10px 0;border-block:1px solid var(--line)}.toc a{padding:4px 0}
 .svc{background:var(--strip)}
 .bar .svc .wrap{display:flex;flex-wrap:nowrap;gap:4px;padding-top:10px;margin:0 auto}
 .bar .svc a{padding:13px 26px 12px;font-size:21px;font-weight:700;line-height:1.3;color:#b9c9cf;border-radius:8px 8px 0 0;text-align:center}

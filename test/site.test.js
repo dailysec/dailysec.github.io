@@ -44,7 +44,7 @@ test('웹사이트: 날짜 이동, 이전 보도, 검색 자료, RSS, 게시 파
     assert.deepEqual(checkLinks(to).bad, []);
     const read = (f) => readFileSync(join(to, f), 'utf8');
     assert.deepEqual(readdirSync(to).sort(), ['.nojekyll', '2026-01-01.html', '2026-01-02.html', '2026-01-03.html', '404.html', 'about.html', 'actors.html', 'ai-about.html', 'ai-archive.html', 'ai-feed.xml', 'ai-search.json', 'ai-trends.html', 'ai.html', 'ai.js', 'app.js', 'archive.html', 'calendar.html', 'calendar.ics',
-      'domestic.xml', 'eol.json', 'feed.xml', 'feeds', 'glossary.html', 'icon.svg', 'incidents.html', 'index.html', 'kev.json', 'lib', 'manifest.webmanifest', 'my.html', 'products.html', 'report-2026-01.html', 'report-data', 'report.html', 'respond.html', 'search.json', 'sector.xml', 'style.css', 'tools.js', 'trends.html', 'urgent.xml', 'vendors.js', 'vulns.xml']);
+      'domestic.xml', 'eol.json', 'feed.xml', 'feeds', 'fin.html', 'glossary.html', 'icon.svg', 'incidents.html', 'index.html', 'kev.json', 'lib', 'manifest.webmanifest', 'my.html', 'products.html', 'report-2026-01.html', 'report-data', 'report.html', 'respond.html', 'search.json', 'sector.xml', 'style.css', 'tools.js', 'trends.html', 'urgent.xml', 'vendors.js', 'vulns.xml']);
     assert.match(read('index.html'), /<h1>1월 3일/);
     assert.match(read('index.html'), /이전 보도 <a href="2026-01-01\.html#i-/);
     assert.match(read('2026-01-02.html'), /2026-01-01\.html" rel="prev">.*2026-01-03\.html" rel="next"/);
@@ -53,7 +53,7 @@ test('웹사이트: 날짜 이동, 이전 보도, 검색 자료, RSS, 게시 파
       assert.ok(!/ style=| on\w+="|<취약점>|undefined|NaN/.test(read(f)), f);
     }
     // 두 서비스를 오가는 메뉴는 모든 화면에 있다.
-    for (const f of readdirSync(to).filter((x) => x.endsWith('.html'))) assert.match(read(f), new RegExp(f.startsWith('ai') ? 'href="ai\\.html" aria-current="true">AI 브리핑' : 'href="\\./" aria-current="true">보안 브리핑'), f);
+    for (const f of readdirSync(to).filter((x) => x.endsWith('.html'))) assert.match(read(f), new RegExp(f.startsWith('ai') ? 'href="ai\\.html" aria-current="true">AI 브리핑' : f.startsWith('fin') ? 'href="fin\\.html" aria-current="true">금융·신용' : 'href="\\./" aria-current="true">보안 브리핑'), f);
     assert.equal(JSON.parse(read('search.json')).length, 2);
     // 리포트: 이틀에 걸친 같은 취약점은 한 건이고, 화면과 내려받는 자료의 숫자가 같다.
     const report = JSON.parse(read('report-data/report.json'));

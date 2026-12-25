@@ -26,6 +26,8 @@ const SERVICES = {
     foot: '기사 저작권은 각 매체에 있습니다. 제목과 소개문 일부만 싣고 원문으로 연결합니다. 중요도는 규칙으로 계산한 참고값입니다. <a href="glossary.html">용어 설명</a>' },
   ai: { name: 'AI 브리핑', home: 'ai.html', about: '국내외 AI 소식을 매일 아침 모아 주제별로 정리합니다.', menu: [['ai.html', '오늘'], ['ai-trends.html', '흐름'], ['ai-archive.html', '지난 소식'], ['ai-about.html', '안내']],
     foot: '기사 저작권은 각 매체에 있습니다. 제목과 소개문 일부만 싣고 원문으로 연결합니다. 순서와 분류는 규칙으로 정한 참고값입니다.' },
+  fin: { name: '금융·신용', home: 'fin.html', about: '보안·AI 브리핑 가운데 신용정보, 결제, 금융 업계 소식을 모아 봅니다.', menu: [['fin.html', '최근 30일']],
+    foot: '보안·AI 브리핑에 실린 소식을 제목의 낱말로 다시 고른 것입니다. 기사 저작권은 각 매체에 있습니다.' },
 };
 
 export function page({ title, current, body, generatedAt, date, tools = false, connect = '', service = 'sec' }) {
@@ -39,9 +41,9 @@ export function page({ title, current, body, generatedAt, date, tools = false, c
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; connect-src 'self'${connect}; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer"><meta name="description" content="${on.about}">
 <title>${esc(title)}</title><link rel="stylesheet" href="style.css"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="manifest" href="manifest.webmanifest">
-${service === 'ai' ? '<link rel="alternate" type="application/rss+xml" title="AI 브리핑" href="ai-feed.xml"><script src="ai.js" defer></script>' : `<link rel="alternate" type="application/rss+xml" title="보안 브리핑" href="feed.xml"><link rel="alternate" type="application/rss+xml" title="보안 브리핑 긴급" href="urgent.xml">
+${service === 'fin' ? '' : service === 'ai' ? '<link rel="alternate" type="application/rss+xml" title="AI 브리핑" href="ai-feed.xml"><script src="ai.js" defer></script>' : `<link rel="alternate" type="application/rss+xml" title="보안 브리핑" href="feed.xml"><link rel="alternate" type="application/rss+xml" title="보안 브리핑 긴급" href="urgent.xml">
 <script src="vendors.js" defer></script><script src="app.js" defer></script>`}${tools ? '<script src="tools.js" defer></script>' : ''}</head>
-<body${service === 'ai' ? ' class="ai"' : ''}><a class="skip" href="#main">본문으로 건너뛰기</a>
+<body${service === 'sec' ? '' : ` class="${service}"`}><a class="skip" href="#main">본문으로 건너뛰기</a>
 <header class="bar"><div class="svc"><nav class="wrap" aria-label="서비스">${services}</nav></div><div class="wrap"><nav aria-label="${on.name} 메뉴">${nav}</nav></div></header>
 <main id="main" class="wrap">${body}</main>
 <footer class="wrap">${on.foot}</footer>
