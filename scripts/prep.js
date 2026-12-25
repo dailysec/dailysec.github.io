@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { prepare, trends } from '../src/ai-pages.js';
-import { parseRss } from '../src/collect.js';
+import { decode, parseRss } from '../src/collect.js';
 import { headlines } from '../src/ai-news.js';
 import { excerpt } from '../src/facts.js';
 import { FIN_GROUPS } from '../src/fin-groups.js';
@@ -96,6 +96,26 @@ if (!process.argv.includes('--no-search')) {
   write('09-검색 기사.md', `${head('회사 이름으로 찾은 기사', '최근 90일 뉴스 검색 결과입니다. 사이트에 모이지 않은 매체의 기사도 있습니다. 같은 제목은 한 번만 적었습니다. 이 PC에만 둡니다.')}\n${body}`, `회사 이름으로 찾은 기사: ${found.reduce((n, [, l]) => n + l.length, 0)}건`);
 }
 
+// 금융보안원의 안내서·연구·보고서 목록. 자주 올라오지 않으므로 매일 모으지 않고 자료를 만들 때 전체를 받는다.
+const FSEC = [['222', '가이드(안내서)'], ['241', '조사·연구'], ['244', '인텔리전스 보고서'], ['221', '보안원 소식']];
+async function fsec() {
+  const out = [];
+  for (const [menu, name] of FSEC) {
+    try {
+      const r = await fetch('https://www.fsec.or.kr/bbs/list', { method: 'POST', headers: { 'Content-Type': 'application/json; charset=UTF-8', 'User-Agent': 'Mozilla/5.0 (compatible; news-reader)' },
+        body: JSON.stringify({ menuNo: menu, pagingSearchDto: { page: 1, pageSize: '40', searchContents: '' } }), signal: AbortSignal.timeout(20000) });
+      const j = await r.json();
+      if (j.resultCode !== '00') throw new Error(j.resultMsg ?? '응답 오류');
+      out.push([name, j.resultData.map((x) => ({ title: decode(String(x.title)).trim(), date: x.regDate, link: `https://www.fsec.or.kr/bbs/detail?menuNo=${menu}&bbsNo=${x.bbsNo}` }))]);
+    } catch (e) { console.error(`금융보안원 ${name} 실패: ${e.message}`); }
+  }
+  return out;
+}
+if (!process.argv.includes('--no-search')) {
+  const lists = await fsec();
+  if (lists.length) write('10-금융보안원 자료.md', `${head('금융보안원 자료', '금융보안원이 낸 금융권 보안 안내서, 연구, 위협 보고서, 소식의 최근 목록입니다.')}\n${lists.map(([n, l]) => `## ${n} (${l.length}건)\n\n${l.map((x) => `- **${x.date}** [${md(x.title)}](${x.link})`).join('\n')}`).join('\n\n')}`, `금융보안원 자료: ${lists.reduce((n, [, l]) => n + l.length, 0)}건`);
+}
+
 // 보안 브리핑: 긴급·주의 이슈 날짜별
 const secBody = sec.map((b) => {
   const top = b.issues.filter((i) => i.level !== '참고' && i.category !== '업계·기타');
@@ -121,7 +141,7 @@ files.push(['전체 목록.csv', `세 브리핑의 소식 전체 ${rows.length}�
 const counts = G.map((g) => `| ${g} | ${byGroup(g).length} |`).join('\n');
 write('00-먼저 읽기.md', `${head('준비 자료 목차', '사이트(보안·AI·금융·신용 브리핑)에 모인 소식을 주제별로 정리한 파일입니다. 다시 만들려면 `node scripts/prep.js`를 실행하세요.')}
 ## 파일
-${files.map(([f, w]) => `- [${f}](${encodeURI(f)}) — ${w}`).join('\n')}
+${[...files].sort(([a], [b]) => a.localeCompare(b)).map(([f, w]) => `- [${f}](${encodeURI(f)}) — ${w}`).join('\n')}
 
 ## 금융·신용 묶음별 건수 (보안·AI 브리핑의 관련 소식 포함)
 | 묶음 | 건수 |
@@ -134,4 +154,4 @@ ${counts}
 `, '');
 files.pop();
 console.log(`준비 자료: ${OUT}/ 에 ${files.length + 1}개 파일 (${period})`);
-for (const [f, w] of files) console.log(`- ${f}: ${w}`);
+for (const [f, w] of [...files].sort(([a], [b]) => a.localeCompare(b))) console.log(`- ${f}: ${w}`);
