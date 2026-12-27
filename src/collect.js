@@ -60,7 +60,7 @@ export function parseRss(xml, source) {
   return [channel.item ?? []].flat().map((it) => {
     const title = toText(it.title);
     const body = toText(it.description || it['content:encoded'])
-      .replace(/^\[디지털데일리 [^\]]{2,20}기자\]\s*/, '').replace(/\s*The post .{0,300}? appeared first on .{0,80}$/, '').replace(/\s*\[(?:\.\.\.|…)\]\s*$/, '…');
+      .replace(/^\[디지털데일리 [^\]]{2,20}기자\]\s*/, '').replace(/^\|\s*[^|]{2,40}기자\s*\|\s*/, '').replace(/\s*The post .{0,300}? appeared first on .{0,80}$/, '').replace(/\s*\[(?:\.\.\.|…)\]\s*$/, '…');
     const full = toText(it['content:encoded']);
     return {
       source: source.name, region: source.region, weight: source.weight, title,
