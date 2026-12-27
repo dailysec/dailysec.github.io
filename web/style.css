@@ -129,7 +129,9 @@ svg a:focus-visible{outline:2px solid var(--link)}
 .mini{margin:0 0 8px}.mini .key{margin:0}.mini svg{margin-top:6px}
 .counts td,.counts th{text-align:right;font-variant-numeric:tabular-nums}.counts th:first-child{text-align:left;white-space:nowrap}
 .tip{position:absolute;z-index:5;pointer-events:none;padding:8px 12px;border-radius:6px;background:var(--ink);color:var(--bg);font-size:14px;line-height:1.5;white-space:nowrap}
-.tip b{display:block}
+.tip b,.tip span{display:block}.tip b{font-weight:400}
+.tip i{display:inline-block;width:12px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}.tip .c-hi{background:var(--c-hi)}.tip .c-mid{background:var(--c-mid)}
+@media screen and (min-width:861px){svg:not([role=img]) text{font-size:9px}svg[role=img] text{font-size:10px}}
 footer.wrap{margin-top:56px;padding-block:20px 40px;border-top:1px solid var(--line);color:var(--sub);font-size:14px}
 
 .level h2 i,.levels i,.tag i{font-style:normal;font-size:.75em;margin-right:5px;vertical-align:.08em}

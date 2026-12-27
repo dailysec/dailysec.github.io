@@ -341,7 +341,19 @@ if ($('svg a')) {
     const show = () => {
       const [day, values] = a.getAttribute('aria-label').split(': '), head = document.createElement('b');
       head.textContent = day;
-      tip.replaceChildren(head, values);
+      const keys = a.closest('svg').dataset.keys.split(' '), rows = values.split(', ').map((text, n) => {
+        const row = document.createElement('span'), num = document.createElement('strong'), at = text.lastIndexOf(' ');
+        if (keys.length > 1) { const key = document.createElement('i'); key.className = keys[n]; row.append(key); }
+        num.textContent = text.slice(at + 1);
+        row.append(num, ` ${text.slice(0, at)}`);
+        return row;
+      });
+      if (rows.length > 1) {
+        const sum = document.createElement('span');
+        sum.textContent = `합계 ${values.match(/\d+(?=건)/g).reduce((n, v) => n + Number(v), 0)}건`;
+        rows.push(sum);
+      }
+      tip.replaceChildren(head, ...rows);
       tip.hidden = false;
       const r = a.getBoundingClientRect(), half = tip.offsetWidth / 2, width = document.documentElement.clientWidth;
       tip.style.left = `${Math.max(8, Math.min(width - 2 * half - 8, r.left + r.width / 2 - half))}px`;

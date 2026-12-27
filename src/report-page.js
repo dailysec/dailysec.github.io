@@ -1,6 +1,6 @@
 // 임원 보고용 리포트 화면과 내려받는 자료(CSV, JSON). 같은 화면을 A4로 인쇄한 것이 PDF다.
 import { CATEGORY_ORDER, OTHER } from './analyze.js';
-import { KEY, LEVEL_SERIES, plot } from './chart.js';
+import { KEY, LEVEL_SERIES, countsTable, plot } from './chart.js';
 import { count, esc, kst, others } from './render.js';
 import { DAY, URL_BASE, dayTime, page, shortDate } from './pages.js';
 import { INDUSTRIES } from './industry.js';
@@ -93,7 +93,7 @@ export function reportPage(r, all) {
 <article class="report"><header><h1>${p.kind === '월간' ? '월간' : '주간'} 보안 동향 보고</h1><p>${kst(dayTime(p.from), { dateStyle: 'long' })} ~ ${kst(dayTime(p.to), { dateStyle: 'long' })}${p.live ? ` · ${kst(r.days[0].generatedAt)} 기준` : ''} · 자동 집계</p></header>
 <section class="keys"><h2>핵심 요약</h2><ul>${keyPoints(r).map((x) => `<li>${x}</li>`).join('')}</ul></section>
 <dl class="kpi">${tile('긴급 이슈', kpi.urgent, 'urgent', '같은 사건은 1건으로 셈')}${tile('악용 확인 취약점', kpi.exploited, 'exploited', 'CISA 목록 추가 기준')}${tile('국내 유출 사고', kpi.home, 'home', '피해가 확인된 것만')}${tile('랜섬웨어 관련', kpi.ransom, 'ransom', '긴급·주의 이슈 중')}</dl>
-<figure><figcaption>날짜별 긴급·주의 이슈 수 ${KEY}</figcaption><div class="wide">${trend([720, 175])}</div><div class="narrow">${trend([350, 220])}</div></figure>
+<figure><figcaption>날짜별 긴급·주의 이슈 수 ${KEY}</figcaption><div class="wide">${trend([720, 175])}</div><div class="narrow">${trend([350, 220])}</div>${countsTable(r.days)}</figure>
 <div class="pairs"><figure><figcaption>분류별 긴급·주의 이슈</figcaption>${bars(r.categories, '분류별 이슈')}</figure>${r.industries.length ? `<figure class="tall"><figcaption>업종별 국내 사고 (피해 확인)</figcaption>${bars(r.industries, '업종별 국내 사고')}</figure>` : ''}${r.leaked.length ? `<figure><figcaption>유출 항목별 사고 (국내외)</figcaption>${bars(r.leaked, '유출 항목별 사고')}</figure>` : ''}</div>
 ${todo(r).length ? `<section><h2>우리 회사에서 확인할 일</h2>${table('check4', ['확인할 일', '관련 내용', '담당', '결과'], todo(r).map(([a, b]) => `<tr><th scope="row">${a}</th><td>${esc(b)}</td><td></td><td></td></tr>`))}</section>` : ''}
 <section><h2>주요 위협</h2>${r.threats.length ? table('threats', ['이슈', '근거', '보도일'], r.threats.slice(0, 8).map((g) => `<tr><th scope="row">${link(g.date, g.i, g.title)}</th><td>${esc(g.why.join(' · '))}</td><td>${shortDate(g.date)}</td></tr>`)) + more(r.threats, 8, `중요도 순 8건입니다. 나머지 ${r.threats.length - 8}건은 주요 이슈 CSV에 있습니다.`) : '<p>유출 사고를 빼면 긴급 이슈가 없었습니다.</p>'}</section>

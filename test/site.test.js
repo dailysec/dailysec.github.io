@@ -11,6 +11,7 @@ import { schedule, slimEol, toIcs } from '../src/reference.js';
 import { parseList, zdnet } from '../src/archive.js';
 import { finGroup } from '../src/fin-groups.js';
 import { chains } from '../src/chains.js';
+import { LEVEL_SERIES, plot } from '../src/chart.js';
 import { industry } from '../src/industry.js';
 import { gist } from '../src/gist.js';
 import { incidentsPage } from '../src/tools.js';
@@ -70,6 +71,7 @@ test('웹사이트: 날짜 이동, 이전 보도, 검색 자료, RSS, 게시 파
     // 그래프: 이슈가 없는 날도 자리를 차지하고, 막대는 그날 브리핑으로 연결된다.
     assert.match(read('trends.html'), /<a href="2026-01-01\.html" aria-label="1월 1일[^"]*: 긴급 1건, 주의 0건"/);
     assert.match(read('2026-01-02.html'), /aria-label="1월 2일[^"]*: 긴급 0건, 주의 0건" aria-current="date"/);
+    assert.match(read('report.html'), /<table class="counts">/);
     for (const f of ['feed.xml', 'urgent.xml', 'domestic.xml', 'sector.xml', 'vulns.xml', 'feeds/microsoft.xml']) assert.equal(XMLValidator.validate(read(f)), true);
     assert.ok(!read('index.html').includes('조건에 맞는 이슈가 없습니다'));
     assert.match(read('index.html'), /긴급 취약점/);
@@ -316,4 +318,13 @@ test('나이스 그룹: 편입한 계열사와 NICE만 쓴 제목도 묶고, 영
   assert.equal(g('PEF 끌어들인 NICE의 셈법'), '나이스 그룹');
   assert.equal(g('NHN KCP, 블록체인 특허 등록'), '동종 업계');
   assert.notEqual(g('A nice bank breach'), '나이스 그룹');
+});
+
+test('날짜별 그래프: 최근 날짜에 눈금이 붙고 막대는 상한을 넘지 않는다', () => {
+  const day = (n) => ({ date: new Date(Date.UTC(2026, 0, n)).toISOString().slice(0, 10), issues: [{ level: '긴급' }, { level: '주의' }] });
+  const draw = (length) => plot(Array.from({ length }, (_, n) => day(length - n)), { series: LEVEL_SERIES, name: '시험', size: [720, 220] });
+  assert.match(draw(30), />1\/30<\/text><\/svg>$/);
+  assert.match(draw(30), /data-keys="c-hi c-mid"/);
+  // 너비 16 = 모서리 4 + 윗변 8 + 모서리 4
+  assert.match(draw(7), /q0 -4 4 -4h8q4 0 4 4/);
 });
