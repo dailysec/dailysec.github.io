@@ -153,3 +153,42 @@ test('관련 이슈: 합치지 않은 같은 회사 소식을 연결', () => {
   if (of('유출 확인') !== of('자료 보유')) assert.deepEqual(of('유출 확인').related, [of('자료 보유').id]);
   assert.deepEqual(of('전혀다른회사').related, []);
 });
+
+test('묶기: 한국어·영어 표기가 다른 회사 이름도 같은 사건으로 묶는다', () => {
+  const ko = item('코인베이스 입금 처리 버그로 해킹...회사 자금 일부 도난 당해', { summary: '해커는 코인베이스 입금 처리 과정의 버그를 악용해 자금을 빼냈다.' });
+  const en = item('Coinbase confirms Christmas Day exploit after $80 million in crypto withdrawals', { region: '해외', summary: 'Coinbase has confirmed that threat actors exploited a vulnerability to steal corporate funds.' });
+  assert.ok(sameIssue(ko, en));
+  assert.equal(analyze([ko, en]).length, 1);
+  // 다른 거래소 사고와는 섞지 않는다.
+  const other = item('바이낸스 입금 처리 버그로 해킹...회사 자금 일부 도난 당해', { summary: '해커는 바이낸스 입금 처리 과정의 버그를 악용해 자금을 빼냈다.' });
+  assert.ok(!sameIssue(other, en));
+});
+
+test('중요도 하한: 제목 CVSS 9점 이상과 실제 금전 피해는 최소 주의', () => {
+  const [adminer] = analyze([item('DB 관리도구 어드미너, 로그인 전 서버 코드 실행 취약점 수정…CVSS 9.8')]);
+  assert.equal(adminer.level, '주의');
+  assert.ok(adminer.reasons.includes('원격 실행·인증 우회'));
+  const [only] = analyze([item('가나다 장비 취약점…CVSS 9.1')]);
+  assert.equal(only.level, '주의');
+  const [nexi] = analyze([item('이탈리아 결제 업체 넥시 해킹......카드 보안코드도 일부 유출')]);
+  assert.deepEqual([nexi.level, nexi.category], ['주의', '침해사고·유출']);
+  const [sumitomo] = analyze([item('일본 스미토모생명 위탁 시스템 침해…회원 2만9,000명 정보 유출, 9,000명 포인트 무단 교환')]);
+  assert.equal(sumitomo.level, '주의');
+  const [points] = analyze([item('가나다몰 해킹…포인트 무단 교환 확인')]);
+  assert.equal(points.level, '주의');
+});
+
+test('분류: 정부 정책 기사와 자금 도난 해킹을 제자리에 둔다', () => {
+  const of = (title) => analyze([item(title)])[0].category;
+  assert.equal(of('미 국방부, 해외 해킹 그룹 공격에 민간 기업들 투입한다'), '정책·규제');
+  assert.equal(of('Coinbase confirms Christmas Day exploit after $80 million in crypto withdrawals'), '침해사고·유출');
+  assert.equal(of('코인베이스 입금 처리 버그로 해킹...회사 자금 일부 도난 당해'), '침해사고·유출');
+  // 실제 유출 사고는 정책 표현이 섞여도 침해사고로 남는다.
+  assert.equal(of('국방부 해킹으로 개인정보 유출 확인'), '침해사고·유출');
+});
+
+test('소개문: 바이라인을 떼어 낸다', () => {
+  const xml = '<rss><channel><item><title>가</title><link>https://a.test/1</link><description>| 내외경제TV=정동진 기자 | 개인정보가 유출됐다.</description></item></channel></rss>';
+  assert.equal(parseRss(xml, src)[0].summary, '개인정보가 유출됐다.');
+  assert.equal(excerpt('| 내외경제TV=정동진 기자 | 개인정보가 유출됐다.'), '개인정보가 유출됐다.');
+});

@@ -2,7 +2,7 @@
 // 잘못 읽을 수 있으므로 확실한 표현이 있을 때만 붙이고, 없으면 비워 둔다.
 
 // 매체 피드는 문단 사이 공백을 잃어버리고 소제목(■, ◆)을 본문에 이어 붙인다.
-export const tidy = (s) => s.replace(/(?<=[가-힣)”’"'])([.?!])(?=[가-힣A-Za-z“‘"▲■◆●(])/g, '$1 ').replace(/^\s*\[?This is a Guest Diary by[^\]]{5,160}\]\s*/i, '').replace(/^\s*Written by: .{5,300}? (?=Introduction )/, '').replace(/^\s*(?:\[[^\]]{2,24}\]\s*)+/, '').replace(/\s+/g, ' ').trim();
+export const tidy = (s) => s.replace(/(?<=[가-힣)”’"'])([.?!])(?=[가-힣A-Za-z“‘"▲■◆●(])/g, '$1 ').replace(/^\s*\[?This is a Guest Diary by[^\]]{5,160}\]\s*/i, '').replace(/^\s*Written by: .{5,300}? (?=Introduction )/, '').replace(/^\s*\|\s*[^|]{2,40}기자\s*\|\s*/, '').replace(/^\s*(?:\[[^\]]{2,24}\]\s*)+/, '').replace(/\s+/g, ' ').trim();
 
 const isEnd = (s) => /[.!?…]["”’)]?$/.test(s);
 const END = /(?<=[.!?…]["”’)]?)(?<!\b(?:[A-Z]|Inc|Corp|Ltd|Co|Mr|Ms|Dr|vs|No|St)\.)\s+/;
@@ -57,7 +57,7 @@ export function readable(n) {
   return [eok && `${eok.toLocaleString('ko-KR')}억`, man && `${man.toLocaleString('ko-KR')}만`, rest && rest.toLocaleString('ko-KR')].filter(Boolean).join(' ');
 }
 
-const ITEMS = [['비밀번호', /비밀번호|passwords?\b|credentials/i], ['카드번호', /(?<!포인트)(?<!포인트 )카드 ?(?:번호|정보)|credit card|payment card|CVC/i], ['계좌번호', /계좌/i],
+const ITEMS = [['비밀번호', /비밀번호|passwords?\b|credentials/i], ['카드번호', /(?<!포인트)(?<!포인트 )카드 ?(?:번호|정보|보안코드)|보안코드|credit card|payment card|\b(?:CVC|CVV)\b/i], ['계좌번호', /계좌/i],
   ['주민등록번호', /주민등록번호|사회보장번호|social security/i], ['여권번호', /여권|passport/i], ['건강정보', /진료|검사 ?(?:정보|결과)|medical|health (?:data|information)/i],
   ['연락처', /전화번호|연락처|이메일|휴대전화|phone numbers?|email address/i]];
 // 사고가 아니라 통계, 해설, 제품 홍보, 제재 소식인 제목. 유출 사고 목록에서 뺀다.

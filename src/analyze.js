@@ -7,12 +7,13 @@ import { VENDORS, vendorRe } from './vendors.js';
 export const RULES = [
   ['제로데이', /제로데이|zero[- ]?days?\b|0-day/i, 4],
   ['실제 공격 보도', /실제 ?(?:공격|악용)|악용 ?(?:확인|정황|중|시도)|(?:actively|being|already) exploited|exploited in|exploit\w*.{0,40}in the wild|(?:targeted|abused|used) in (?:\w+ )?attacks|under (?:active )?attack|(?:hackers?|attackers?|worm|agent) (?:actively )?exploits?\b|취약점(?:을)? 악용해|(?:해킹|공격)에 악용된|active exploitation|exploitation of .{3,50}(?:surges|continues|grows)|(?:vulnerability|flaw|bug) exploited|exploited (?:\S+ ){0,4}(?:flaws?|bugs?|vulnerabilit)|(?:is|are) exploiting \w/i, 4],
-  ['원격 실행·인증 우회', /원격 ?코드 ?실행|remote code execution|\bRCE\b|인증 ?우회|auth(?:entication)? bypass|인증 없이/i, 3],
+  ['원격 실행·인증 우회', /원격 ?코드 ?실행|서버 코드 실행|remote code execution|\bRCE\b|인증 ?우회|auth(?:entication)? bypass|인증 없이|로그인 전/i, 3],
   ['심각도 높음', /긴급|치명적|\bcritical\b|심각한/i, 2],
   ['랜섬웨어', /랜섬웨어|ransomware/i, 2],
   ['침해·유출', /유출|침해 ?사고|정보.{0,4}침해|침해로|(?<!모의 ?)해킹|\bhack(?:ed|s)?\b|breach(?:ed|es)?\b|stolen|leak(?:ed|s)?\b/i, 2],
   ['개인정보', /개인(?:신용)?정보.*(?:유출|노출|털)|(?:유출|노출).*개인(?:신용)?정보|(?:customer|patient|personal|user) (?:data|records|information)/i, 2],
-  ['금융·신분 정보', /카드번호|계좌(?:번호|정보)|사회보장번호|주민등록번호|비밀번호까지|credit card|social security number/i, 2],
+  ['금융·신분 정보', /카드번호|카드 ?보안코드|보안코드|계좌(?:번호|정보)|사회보장번호|주민등록번호|비밀번호까지|credit card|social security number|\b(?:CVC|CVV)\b/i, 2],
+  ['실제 금전 피해', /포인트.{0,12}무단 ?교환|무단 ?교환|(?:자금|자산).{0,8}(?:도난|탈취)|(?:도난|탈취).{0,8}(?:자금|자산)/i, 2],
   ['공급망', /공급망|supply[- ]chain/i, 2],
   ['국가 배후', /\bAPT\d*\b|라자루스|lazarus|김수키|kimsuky|북한|north korea|국가 ?배후|state-(?:sponsored|backed)/i, 2],
 ];
@@ -33,7 +34,11 @@ const CATEGORIES = [
   ['침해사고·유출', /해킹 사고|개인정보.{0,10}유출(?!.{0,12}배)|정보 ?유출 (?:확인|사고)/],
   ['침해사고·유출', /(?:서버|시스템|기능|망).{0,10}침입(?! ?(?:탐지|방지|차단))|무단 ?(?:접근|접속).{0,6}(?:확인|발견|정황)|공격받아/],
   ['정책·규제', /안내서|가이드라인|과징금|과태료|법안|개정안|시행령|종합 ?대책|범정부|특파모/i],
+  // 취약점을 악용해 돈을 빼낸 사건은 패치 소식이 아니라 침해사고다.
+  ['침해사고·유출', /(?:자금|자산|암호화폐|가상자산).{0,12}(?:도난|탈취|빼내)|(?:도난|탈취).{0,12}(?:자금|자산)|\bstolen\b.{0,30}\b(?:funds|crypto|money)\b|\b(?:funds|crypto|money)\b.{0,20}\bstolen\b|exploit\w*.{0,40}withdrawals?/i],
   ['취약점·패치', VULN],
+  // 해킹에 대응하는 정부 정책은 해킹이라는 말이 있어도 침해사고가 아니다.
+  ['정책·규제', /(?:국방부|정부|당국).{0,30}(?:민간 기업|투입|사이버 ?전략|종합 ?대책)|민간 기업.{0,12}투입/i],
   ['침해사고·유출', /유출|노출|침해|해킹|breach|stolen|stole\b|\bleak|\bhacked|data theft|cyberattack|사이버 ?공격|보안 사고|security (?:incident|threat)|개인정보 판매/i],
   ['악성코드·공격', /악성|랜섬|피싱|스미싱|스틸러|백도어|봇넷|APT|malware|ransom|phish|stealer|backdoor|botnet|trojan|wiper|spyware|\bworm\b|campaign|attack|hack|hijack|extortion|scam|해커|탈취|다크웹|takeover|variant|supply[- ]chain (?:attack|hack)|threat landscape|\bAPT|espionage|botnets?|겨냥한 (?:AI |사이버 ?)?공격|공격 시도에/i],
   ['정책·규제', /정책|규제|법안|개정|가이드|안내서|과징금|개인정보위|금감원|금융위|과기정통부|국정원|sanction|regulat|\blaw\b|\bbill\b|policy|\bcourt\b|fined\b|settlement|\bFTC\b/i],
@@ -50,9 +55,12 @@ const COMMON = new Set(`제품 보안 업데이트 권고 취약점 주의 관�
  active actively under against using used two three first second third million us u.s post appeared allows allow could lets let server servers software company week month year 2025 2026`.split(/\s+/));
 
 const PARTICLE = /(?:에서|으로|에게|까지|부터|이라|은|는|이|가|을|를|의|에|와|과|로|도)$/u;
+// 한국어 기사와 영어 기사에서 다르게 쓰는 회사 이름. 같은 토큰으로 바꿔 같은 사건으로 묶는다.
+const ALIASES = { 코인베이스: 'coinbase', 바이낸스: 'binance', 업비트: 'upbit', 빗썸: 'bithumb', 크라켄: 'kraken', 카시오: 'casio', 넥시: 'nexi', 스미토모: 'sumitomo', 네이버클라우드: 'navercloud' };
+const canon = (w) => ALIASES[w] ?? w;
 export const tokens = (s) => new Set((`${s} ${sameNumbers(s)}`.normalize('NFKC').toLowerCase()
   .match(/[a-z][a-z0-9.+\-]*[a-z0-9]|\d[\d,.]*\d|[가-힣]{2,}/g) ?? [])
-  .map((w) => (/^[가-힣]{3,}$/.test(w) ? w.replace(PARTICLE, (m, at) => (at >= 2 ? '' : m)) : w))
+  .map((w) => canon(/^[가-힣]{3,}$/.test(w) ? w.replace(PARTICLE, (m, at) => (at >= 2 ? '' : m)) : w))
   .filter((w) => !COMMON.has(w)));
 
 // 제목에서 사고를 당한 쪽의 이름. 첫 낱말, 쉼표·'해킹'·'개인정보' 바로 앞 낱말, 따옴표로 묶은 이름만 본다. 매체마다 다르게 쓴 같은 회사의 사고를 묶는 데 쓴다.
@@ -61,12 +69,15 @@ const HIT = /해킹|유출|침해|랜섬웨어|사이버 ?공격|무단 ?접근|
 const NOT_NAME = /^(?:\d.*|[a-z]{1,2}|.{0,2}|.*(?:업체|기업|업계|플랫폼|기관|정보|번호|시스템|서버|그룹사|계열사|임직원|서비스|솔루션|사이트|페이지|이용자|회원|고객|해커|조직|은행권|금융권|정부|당국)|병원|은행|저축은행|시중은행|지방은행|카드사|보험사|증권사|금융사|금융회사|대학|대학교|학교|호텔|잇단|잇따라|알뜰폰|코리아|온라인|콘텐츠|글로벌|미국|일본|중국|영국|호주|국내|해외|전세계|보안|피해|추가|의심|정황|내부|외부|비대면|모바일|개인정보.*|테이블오더)$/;
 export function victims(title) {
   const t = title.normalize('NFKC').replace(/^\s*(?:\[[^\]]*\]\s*)+/, ''), m = t.match(HIT);
+  // 영어 제목은 'Coinbase confirms…'처럼 회사 이름 뒤에 확인·공개 동사가 오는 모양만 본다.
+  const en = t.match(/^([A-Z][A-Za-z0-9&.-]*(?: [A-Z][A-Za-z0-9&.-]*){0,2}) (?:confirms|discloses|suffers|reveals|notifies|was hacked|hit by|hacked)\b/);
+  if (en && !m) { const name = canon(en[1].toLowerCase().replace(/[^a-z0-9]/g, '')); return /^(?:government|police|hackers|researchers|officials)$/.test(name) ? new Set() : new Set([name]); }
   if (!m || /여파|사태|위탁|모의 ?해킹|소송|손해배상|과징금|제재$|주장|(?:해킹|유출)(?:에)? 이어/.test(title)) return new Set();
   const lead = t.slice(0, m.index), quoted = [...lead.matchAll(/[‘'“"]([^’'”"]{3,20})[’'”"]/g)].map((q) => q[1]);
   const words = lead.split(/\s+/).filter(Boolean), bare = (w) => w.toLowerCase().replace(/[‘’“”'",….]/g, '').replace(PARTICLE, (p, at) => (at >= 3 ? '' : p));
   if (words.some((w) => w.split('·').map(bare).filter((p) => p && !NOT_NAME.test(p)).length > 1)) return new Set();
   const near = words.filter((w, n) => n === 0 || /[,…]$/.test(w) || n === words.length - 1 || /^개인정보/.test(words[n + 1] ?? ''));
-  return new Set([...near, ...quoted].map(bare).filter((w) => /^[가-힣a-z0-9]+$/.test(w) && !NOT_NAME.test(w)));
+  return new Set([...near, ...quoted].map(bare).filter((w) => /^[가-힣a-z0-9]+$/.test(w) && !NOT_NAME.test(w)).map(canon));
 }
 export const sameName = (x, y) => x === y || (Math.min(x.length, y.length) >= 4 && /^[가-힣]/.test(x) && (x.startsWith(y) || y.startsWith(x)));
 
@@ -148,7 +159,9 @@ export function assess(group, { kev = new Map(), info = new Map() } = {}) {
   const add = (label, points) => { score += points; reasons.push([label, points]); };
   if (exploited.length) add('CISA 악용 확인', 6);
   if (exploited.some((c) => kev.get(c).ransomware)) add('랜섬웨어 조직이 악용', 2);
-  const cvss = Math.max(0, ...cves.map((c) => info.get(c)?.cvss ?? 0));
+  // 제목에 적힌 CVSS도 본다. CVE 번호가 없어 조회하지 못한 취약점(어드미너 등)이 참고로 밀리지 않게 한다.
+  const titleCvss = Math.max(0, ...[...titles.matchAll(/CVSS\s*(\d+(?:\.\d+)?)/gi)].map((m) => Number(m[1])));
+  const cvss = Math.max(titleCvss, ...cves.map((c) => info.get(c)?.cvss ?? 0));
   const epss = Math.max(0, ...cves.map((c) => info.get(c)?.epss ?? 0));
   if (cvss >= 7) add(`CVSS ${cvss.toFixed(1)}`, cvss >= 9 ? 2 : 1);
   if (epss >= 0.5) add(`악용 예측 ${Math.round(epss * 100)}%`, 1);
@@ -164,6 +177,10 @@ export function assess(group, { kev = new Map(), info = new Map() } = {}) {
   const big = found.scale && found.status !== '해커 주장' && SCALE.find(([n]) => found.scale.n >= n);
   if (big) add(big[1], big[2]);
   if (score < THRESHOLD.주의 && found.status === '피해 확인' && articles[0].region === '국내' && (found.leaked.length || reasons.some(([l]) => l === '개인정보')) && !NOT_CASE.test(title)) add('국내 유출 피해 확인', CONFIRMED);
+  // 표현이 달라도 놓치지 않게 하한을 둔다. 업계 소식과 해커 주장은 올리지 않는다.
+  const money = /카드 ?보안코드|보안코드|\b(?:CVC|CVV)\b|포인트.{0,12}무단 ?교환|무단 ?교환/i.test(`${titles}\n${bodies}`);
+  if (score < THRESHOLD.주의 && category !== OTHER && titleCvss >= 9) add('제목 CVSS 9점 이상은 최소 주의', THRESHOLD.주의 - score);
+  else if (score < THRESHOLD.주의 && category === '침해사고·유출' && found.status !== '해커 주장' && money) add('실제 금전 피해·금융정보 유출은 최소 주의', THRESHOLD.주의 - score);
   reasons.sort((a, b) => b[1] - a[1]);
 
   const level = levelOf(category, score);
