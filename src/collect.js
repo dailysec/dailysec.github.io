@@ -1,4 +1,5 @@
 import { XMLParser } from 'fast-xml-parser';
+import { stripByline } from './facts.js';
 
 const DAY = 86400e3;
 // 엔티티는 직접 푼다. 파서의 엔티티 개수 제한에 큰 피드가 걸리는 것을 피한다.
@@ -59,7 +60,7 @@ export function parseRss(xml, source) {
   if (!channel) throw new Error('RSS 형식이 아님');
   return [channel.item ?? []].flat().map((it) => {
     const title = toText(it.title);
-    const body = toText(it.description || it['content:encoded'])
+    const body = stripByline(toText(it.description || it['content:encoded']))
       .replace(/^\[디지털데일리 [^\]]{2,20}기자\]\s*/, '').replace(/^\|\s*[^|]{2,40}기자\s*\|\s*/, '').replace(/\s*The post .{0,300}? appeared first on .{0,80}$/, '').replace(/\s*\[(?:\.\.\.|…)\]\s*$/, '…');
     const full = toText(it['content:encoded']);
     return {

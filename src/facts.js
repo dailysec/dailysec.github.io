@@ -1,8 +1,10 @@
 // 기사 제목과 소개문에서 진행 상태, 피해 규모, 유출 항목을 규칙으로 뽑고 할 일을 정한다.
 // 잘못 읽을 수 있으므로 확실한 표현이 있을 때만 붙이고, 없으면 비워 둔다.
 
+// 연합뉴스식 바이라인. '기자·특파원·통신원 =' 뒤 본문은 남긴다. 수집·소개문 정리·이슈 요약 확정에서 함께 쓴다.
+export const stripByline = (s) => s.replace(/^\s*(?:\[[^\]]{2,24}\]\s*)*[\[(][^\])]{0,30}=연합뉴스[\])]\s*[^=]{0,30}(?:기자|특파원|통신원)\s*=\s*/, '');
 // 매체 피드는 문단 사이 공백을 잃어버리고 소제목(■, ◆)을 본문에 이어 붙인다.
-export const tidy = (s) => s.replace(/(?<=[가-힣)”’"'])([.?!])(?=[가-힣A-Za-z“‘"▲■◆●(])/g, '$1 ').replace(/^\s*\[?This is a Guest Diary by[^\]]{5,160}\]\s*/i, '').replace(/^\s*Written by: .{5,300}? (?=Introduction )/, '').replace(/^\s*\|\s*[^|]{2,40}기자\s*\|\s*/, '').replace(/^\s*(?:\[[^\]]{2,24}\]\s*)+/, '').replace(/\s+/g, ' ').trim();
+export const tidy = (s) => stripByline(s.replace(/(?<=[가-힣)”’"'])([.?!])(?=[가-힣A-Za-z“‘"▲■◆●(])/g, '$1 ')).replace(/^\s*\[?This is a Guest Diary by[^\]]{5,160}\]\s*/i, '').replace(/^\s*Written by: .{5,300}? (?=Introduction )/, '').replace(/^\s*\|\s*[^|]{2,40}기자\s*\|\s*/, '').replace(/^\s*(?:\[[^\]]{2,24}\]\s*)+/, '').replace(/\s+/g, ' ').trim();
 
 const isEnd = (s) => /[.!?…]["”’)]?$/.test(s);
 const END = /(?<=[.!?…]["”’)]?)(?<!\b(?:[A-Z]|Inc|Corp|Ltd|Co|Mr|Ms|Dr|vs|No|St)\.)\s+/;
